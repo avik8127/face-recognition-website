@@ -1,0 +1,72 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>AI Live Face Recognition</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <header>
+        <h1>AI Face Recognition</h1>
+        <p>Browser-Based Live Face Recognition System</p>
+    </header>
+
+    <main>
+
+        <section class="camera-section">
+
+            <div class="camera-container">
+
+                <video id="video" autoplay muted playsinline></video>
+
+                <canvas id="overlay"></canvas>
+
+                <div id="camera-message">
+                    Camera is currently off
+                </div>
+
+            </div>
+
+            <div class="controls">
+
+                <button id="startButton">
+                    Start Camera
+                </button>
+
+                <button id="stopButton" disabled>
+                    Stop Camera
+                </button>
+
+            </div>
+
+            <p id="status">Loading recognition system...</p>
+
+        </section>
+
+        <section class="results-section">
+
+            <h2>Recognition Results</h2>
+
+            <div id="results">
+                No faces detected.
+            </div>
+
+        </section>
+
+    </main>
+
+    <footer>
+        <p>AI Face Recognition | Browser-Based Processing</p>
+    </footer>
+
+    <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <script defer src="app.js"></script>
+
+</body>
+</html>
