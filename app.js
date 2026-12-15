@@ -25,7 +25,7 @@ const RECOGNITION_INTERVAL = 2500;
 const DETECTION_INTERVAL = 250;
 const TRACK_TIMEOUT = 2000;
 const MATCH_CONFIRMATIONS = 2;
-const MATCH_THRESHOLD_DISTANCE = 0.18;
+const MATCH_THRESHOLD_DISTANCE = 0.55;
 
 // Application state
 let cameraStream = null;
