@@ -127,6 +127,7 @@ footer {
         font-size: 23px;
     }
 }
-#video {
-    transform: none !important;
+#video,
+#overlay {
+    transform: scaleX(-1);
 }
