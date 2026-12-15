@@ -279,6 +279,7 @@ async function startCamera() {
 
         startButton.disabled = true;
         stopButton.disabled = false;
+        switchCameraButton.disabled = false;
 
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
@@ -323,6 +324,7 @@ function stopCamera() {
 
     startButton.disabled = !modelsLoaded;
     stopButton.disabled = true;
+    switchCameraButton.disabled = true;
 
     faceTracks = [];
 
