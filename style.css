@@ -127,3 +127,6 @@ footer {
         font-size: 23px;
     }
 }
+#video {
+    transform: none !important;
+}
