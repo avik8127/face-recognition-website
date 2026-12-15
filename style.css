@@ -44,6 +44,11 @@ main {
     background: #111;
     overflow: hidden;
     border-radius: 10px;
+
+@media (max-width: 600px) {
+    .camera-container {
+        aspect-ratio: 3 / 4;
+    }
 }
 
 #video,
