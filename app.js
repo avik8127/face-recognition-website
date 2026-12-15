@@ -5,6 +5,7 @@ const context = canvas.getContext("2d");
 
 const startButton = document.getElementById("startButton");
 const stopButton = document.getElementById("stopButton");
+const switchCameraButton = document.getElementById("switchCameraButton");
 
 const statusText = document.getElementById("status");
 const cameraMessage = document.getElementById("camera-message");
