@@ -37,6 +37,8 @@ let detectionTimer = null;
 let faceTracks = [];
 let nextTrackId = 1;
 
+let currentCameraFacingMode = "user";
+
 // Load AI models
 async function loadModels() {
     try {
@@ -262,7 +264,7 @@ async function startCamera() {
 
         cameraStream = await navigator.mediaDevices.getUserMedia({
             video: {
-                facingMode: "user",
+                facingMode: { ideal: currentCameraFacingMode },
                 width: { ideal: 640 },
                 height: { ideal: 480 }
             },
@@ -325,6 +327,27 @@ function stopCamera() {
 
     results.textContent = "No faces detected.";
     statusText.textContent = "Camera stopped.";
+}
+
+// Switch between front and back cameras
+async function switchCamera() {
+    if (!cameraStream) {
+        statusText.textContent = "Start the camera first.";
+        return;
+    }
+
+    const wasRunning = detectionRunning;
+
+    currentCameraFacingMode =
+        currentCameraFacingMode === "user"
+            ? "environment"
+            : "user";
+
+    stopCamera();
+
+    if (wasRunning) {
+        await startCamera();
+    }
 }
 
 // Live face detection and recognition
