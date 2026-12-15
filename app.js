@@ -477,6 +477,7 @@ async function detectFaces() {
 // Connect buttons
 startButton.addEventListener("click", startCamera);
 stopButton.addEventListener("click", stopCamera);
+switchCameraButton.addEventListener("click", switchCamera);
 
 // Load AI models
 window.addEventListener("load", loadModels);
