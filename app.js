@@ -10,6 +10,16 @@ const statusText = document.getElementById("status");
 const cameraMessage = document.getElementById("camera-message");
 const results = document.getElementById("results");
 
+// Supabase connection
+const SUPABASE_URL = "https://khenfslgffjazkvffjzw.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtoZW5mc2xnZmZqYXprdmZmanp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNzM4MzksImV4cCI6MjExMjg0OTgzOX0.rRcwAJnYl1Ysr5ryzUh5rKHam45RVR77GsY0285DnPI";
+
+const RECOGNITION_URL =
+    SUPABASE_URL + "/functions/v1/recognize-face";
+
+const RECOGNITION_INTERVAL = 2500;
+
+// Application state
 let cameraStream = null;
 let modelsLoaded = false;
 let detectionRunning = false;
@@ -18,7 +28,10 @@ let detectionInProgress = false;
 let lastDetectedFaces = [];
 let missedFrames = 0;
 
-let faceMatcher = null;
+// Recognition cache
+let recognitionCache = [];
+let lastRequestTimes = [];
+let requestsInProgress = [];
 
 // 1. Load AI models
 async function loadModels() {
@@ -43,66 +56,16 @@ async function loadModels() {
             "./models/face_recognition"
         );
 
-        console.log("AI models loaded successfully.");
-
-        // Load registered face database
-        statusText.textContent = "Loading registered face database...";
-
-        const response = await fetch("./data/face-database.json");
-
-        if (!response.ok) {
-            throw new Error("Could not load face-database.json");
-        }
-
-        const database = await response.json();
-
-        if (!database.people || database.people.length === 0) {
-            throw new Error("Face database is empty.");
-        }
-
-        // Group descriptors by person's name
-        const groupedFaces = {};
-
-        database.people.forEach(person => {
-            if (!groupedFaces[person.name]) {
-                groupedFaces[person.name] = [];
-            }
-
-            groupedFaces[person.name].push(
-                new Float32Array(person.descriptor)
-            );
-        });
-
-        // Create labelled face descriptors
-        const labeledDescriptors = Object.entries(groupedFaces).map(
-            ([name, descriptors]) => {
-                return new faceapi.LabeledFaceDescriptors(
-                    name,
-                    descriptors
-                );
-            }
-        );
-
-        // Create face matcher
-        faceMatcher = new faceapi.FaceMatcher(
-            labeledDescriptors,
-            0.55
-        );
-
         modelsLoaded = true;
-
         startButton.disabled = false;
 
         statusText.textContent =
-            "AI models and face database loaded successfully!";
+            "AI models loaded! Ready for face recognition.";
 
-        console.log(
-            "Registered people:",
-            Object.keys(groupedFaces)
-        );
+        console.log("AI models loaded successfully.");
 
     } catch (error) {
-        console.error("Loading error:", error);
+        console.error("Model loading error:", error);
 
         statusText.textContent =
             "Loading failed: " + error.message;
@@ -111,12 +74,73 @@ async function loadModels() {
     }
 }
 
-// 2. Start camera
+// 2. Send face descriptor to Supabase
+async function recognizeFace(descriptor, index) {
+    const now = Date.now();
+
+    if (
+        requestsInProgress[index] ||
+        now - (lastRequestTimes[index] || 0) < RECOGNITION_INTERVAL
+    ) {
+        return;
+    }
+
+    lastRequestTimes[index] = now;
+    requestsInProgress[index] = true;
+
+    recognitionCache[index] = "Checking...";
+
+    try {
+        const response = await fetch(RECOGNITION_URL, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "apikey": SUPABASE_ANON_KEY
+            },
+            body: JSON.stringify({
+                descriptor: Array.from(descriptor)
+            })
+        });
+
+        if (!response.ok) {
+            const errorText = await response.text();
+            throw new Error(
+                "Supabase error " + response.status + ": " + errorText
+            );
+        }
+
+        const data = await response.json();
+
+        if (typeof data.name !== "string") {
+            throw new Error("Invalid recognition response.");
+        }
+
+        recognitionCache[index] = data.name;
+
+        console.log(
+            "Face " + (index + 1) + " recognized as:",
+            data.name
+        );
+
+    } catch (error) {
+        console.error("Recognition request failed:", error);
+
+        recognitionCache[index] = "Recognition Error";
+
+        // Allow another attempt after a failed request
+        lastRequestTimes[index] = 0;
+
+    } finally {
+        requestsInProgress[index] = false;
+    }
+}
+
+// 3. Start camera
 async function startCamera() {
     try {
-        if (!modelsLoaded || !faceMatcher) {
+        if (!modelsLoaded) {
             statusText.textContent =
-                "Please wait for the AI system to load.";
+                "Please wait for the AI models to load.";
             return;
         }
 
@@ -143,9 +167,15 @@ async function startCamera() {
 
         lastDetectedFaces = [];
         missedFrames = 0;
+
+        recognitionCache = [];
+        lastRequestTimes = [];
+        requestsInProgress = [];
+
         detectionRunning = true;
 
-        statusText.textContent = "Live face recognition is running.";
+        statusText.textContent =
+            "Live face recognition is running.";
 
         detectFaces();
 
@@ -157,7 +187,7 @@ async function startCamera() {
     }
 }
 
-// 3. Stop camera
+// 4. Stop camera
 function stopCamera() {
     detectionRunning = false;
 
@@ -178,12 +208,16 @@ function stopCamera() {
     lastDetectedFaces = [];
     missedFrames = 0;
 
+    recognitionCache = [];
+    lastRequestTimes = [];
+    requestsInProgress = [];
+
     results.textContent = "No faces detected.";
 
     statusText.textContent = "Camera stopped.";
 }
 
-// 4. Live face detection and recognition
+// 5. Live face detection and recognition
 async function detectFaces() {
     if (!detectionRunning || detectionInProgress) {
         return;
@@ -220,7 +254,7 @@ async function detectFaces() {
             return;
         }
 
-        // Keep previous boxes briefly if detection misses a frame
+        // Smooth detection between frames
         if (detections.length > 0) {
             lastDetectedFaces = detections;
             missedFrames = 0;
@@ -230,6 +264,10 @@ async function detectFaces() {
 
         if (missedFrames > 8) {
             lastDetectedFaces = [];
+
+            recognitionCache = [];
+            lastRequestTimes = [];
+            requestsInProgress = [];
         }
 
         const resizedDetections = faceapi.resizeResults(
@@ -244,23 +282,32 @@ async function detectFaces() {
 
         const recognizedPeople = [];
 
-        resizedDetections.forEach(face => {
+        resizedDetections.forEach((face, index) => {
             const box = face.detection.box;
 
-            // Compare live face with registered people
-            const bestMatch = faceMatcher.findBestMatch(
-                face.descriptor
-            );
+            // Request recognition from Supabase
+            recognizeFace(face.descriptor, index);
 
-            const personName = bestMatch.label;
+            const personName =
+                recognitionCache[index] || "Checking...";
 
-            const isKnown = personName !== "unknown";
+            const isKnown =
+                personName !== "Unknown" &&
+                personName !== "Checking..." &&
+                personName !== "Recognition Error";
+
+            const isChecking =
+                personName === "Checking...";
 
             recognizedPeople.push(personName);
 
-            // Draw green box for registered people
-            // Draw red box for unknown people
-            context.strokeStyle = isKnown ? "#00ff00" : "#ff3333";
+            // Draw face box
+            context.strokeStyle = isKnown
+                ? "#00ff00"
+                : isChecking
+                    ? "#ffcc00"
+                    : "#ff3333";
+
             context.lineWidth = 3;
 
             context.strokeRect(
@@ -270,9 +317,14 @@ async function detectFaces() {
                 box.height
             );
 
-            // Display person's name
+            // Display recognition result
             context.font = "bold 18px Arial";
-            context.fillStyle = isKnown ? "#00ff00" : "#ff3333";
+
+            context.fillStyle = isKnown
+                ? "#00ff00"
+                : isChecking
+                    ? "#ffcc00"
+                    : "#ff3333";
 
             context.fillText(
                 personName,
@@ -282,17 +334,19 @@ async function detectFaces() {
         });
 
         if (recognizedPeople.length > 0) {
-            results.innerHTML =
-                `<p>Faces detected: ${recognizedPeople.length}</p>` +
-                recognizedPeople.map((name, index) =>
-                    `<p>Face ${index + 1}: ${name}</p>`
-                ).join("");
+            results.textContent =
+                "Faces detected: " + recognizedPeople.length +
+                "\n" +
+                recognizedPeople.map(
+                    (name, index) =>
+                        "Face " + (index + 1) + ": " + name
+                ).join("\n");
         } else {
             results.textContent = "No faces detected.";
         }
 
     } catch (error) {
-        console.error("Face recognition error:", error);
+        console.error("Face detection error:", error);
 
     } finally {
         detectionInProgress = false;
@@ -303,9 +357,9 @@ async function detectFaces() {
     }
 }
 
-// 5. Connect buttons
+// 6. Connect buttons
 startButton.addEventListener("click", startCamera);
 stopButton.addEventListener("click", stopCamera);
 
-// 6. Load models and database
+// 7. Load AI models
 window.addEventListener("load", loadModels);
