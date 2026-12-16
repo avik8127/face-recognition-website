@@ -476,6 +476,46 @@ async function recognizeUploadedDescriptor(descriptor) {
 }
 
 
+function cropDetectedFace(image, box) {
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+
+    const padding = 20;
+
+    const x = Math.max(0, box.x - padding);
+    const y = Math.max(0, box.y - padding);
+
+    const width = Math.min(
+        image.naturalWidth - x,
+        box.width + padding * 2
+    );
+
+    const height = Math.min(
+        image.naturalHeight - y,
+        box.height + padding * 2
+    );
+
+    canvas.width = width;
+    canvas.height = height;
+
+    context.drawImage(
+        image,
+        x, y, width, height,
+        0, 0, width, height
+    );
+
+    return new Promise((resolve, reject) => {
+        canvas.toBlob(blob => {
+            if (blob) {
+                resolve(blob);
+            } else {
+                reject(new Error("Could not create face image."));
+            }
+        }, "image/jpeg", 0.85);
+    });
+}
+
+
 // Analyze the uploaded image
 async function analyzeUploadedImage() {
     if (!modelsLoaded || !imagePreview.src) {
@@ -519,6 +559,8 @@ async function analyzeUploadedImage() {
         const recognitionResults = [];
         uploadedFaceFeedback = [];
 
+        const feedbackImageId = crypto.randomUUID();
+
         for (let i = 0; i < detections.length; i++) {
             const detection = detections[i];
             const name = await recognizeUploadedDescriptor(
@@ -551,11 +593,18 @@ async function analyzeUploadedImage() {
             );
 
             recognitionResults.push(`Face ${i + 1}: ${name}`);
-            uploadedFaceFeedback.push({
+            const faceImageBlob = await cropDetectedFace(
+    imagePreview,
+    detection.detection.box
+);
+
+uploadedFaceFeedback.push({
     faceNumber: i + 1,
     predictedName: name,
     descriptor: Array.from(detection.descriptor),
-    imageType: detections.length > 1 ? "group" : "individual"
+    imageType: detections.length > 1 ? "group" : "individual",
+    imageId: feedbackImageId,
+    imageBlob: faceImageBlob
 });
         }
 
@@ -617,6 +666,31 @@ function displayFaceFeedback() {
 }
 
 
+function imageBlobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+
+        reader.onloadend = () => {
+            const result = reader.result;
+
+            if (typeof result !== "string") {
+                reject(new Error("Image conversion failed."));
+                return;
+            }
+
+            resolve(result.split(",")[1]);
+        };
+
+        reader.onerror = () => {
+            reject(new Error("Could not read face image."));
+
+        };
+
+        reader.readAsDataURL(blob);
+    });
+}
+
+
 // Submit face feedback to Supabase
 async function submitFeedbackToSupabase(face) {
     try {
@@ -632,15 +706,17 @@ async function submitFeedbackToSupabase(face) {
                 "Content-Type": "application/json",
                 "apikey": SUPABASE_ANON_KEY
             },
-            body: JSON.stringify({
-                face_number: face.faceNumber,
-                predicted_name: face.predictedName,
-                correct_name: face.correctName,
-                feedback: face.feedback,
-                descriptor: face.descriptor,
-                image_type: face.imageType,
-                turnstile_token: turnstileToken
-            })
+           body: JSON.stringify({
+    face_number: face.faceNumber,
+    predicted_name: face.predictedName,
+    correct_name: face.correctName,
+    feedback: face.feedback,
+    descriptor: face.descriptor,
+    image_type: face.imageType,
+    image_id: face.imageId,
+    image_base64: await imageBlobToBase64(face.imageBlob),
+    turnstile_token: turnstileToken
+})
         });
 
         const data = await response.json();
