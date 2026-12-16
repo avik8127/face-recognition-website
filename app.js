@@ -35,6 +35,12 @@ const imageResults =
 const imageFeedback =
     document.getElementById("imageFeedback");
 
+function getTurnstileToken() {
+    return window.turnstile
+        ? window.turnstile.getResponse()
+        : "";
+}
+
 // Supabase connection
 const SUPABASE_URL = "https://khenfslgffjazkvffjzw.supabase.co";
 
@@ -44,6 +50,9 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 
 const RECOGNITION_URL =
     SUPABASE_URL + "/functions/v1/recognize-face";
+
+const FEEDBACK_URL =
+    SUPABASE_URL + "/functions/v1/submit-feedback";
 
 // Settings
 const RECOGNITION_INTERVAL = 2500;
@@ -607,6 +616,46 @@ function displayFaceFeedback() {
     });
 }
 
+// Submit face feedback to Supabase
+async function submitFeedbackToSupabase(face) {
+    try {
+        const turnstileToken = getTurnstileToken();
+
+        if (!turnstileToken) {
+            throw new Error("Please complete the security verification.");
+        }
+
+        const response = await fetch(FEEDBACK_URL, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "apikey": SUPABASE_ANON_KEY
+            },
+            body: JSON.stringify({
+                face_number: face.faceNumber,
+                predicted_name: face.predictedName,
+                correct_name: face.correctName,
+                feedback: face.feedback,
+                descriptor: face.descriptor,
+                image_type: face.imageType,
+                turnstile_token: turnstileToken
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.error || "Feedback submission failed.");
+        }
+
+        return true;
+
+    } catch (error) {
+        console.error("Feedback submission error:", error);
+        alert(error.message);
+        return false;
+    }
+}
 
 // Handle Like and Dislike clicks
 
@@ -681,7 +730,7 @@ function handleFaceFeedback(faceNumber, feedback) {
     confirmButton.style.background = "#2563eb";
     confirmButton.style.marginTop = "10px";
 
-    confirmButton.addEventListener("click", () => {
+    confirmButton.addEventListener("click", async () => {
         let correctName = select.value;
 
         if (correctName === "Other") {
@@ -698,15 +747,17 @@ function handleFaceFeedback(faceNumber, feedback) {
         }
 
         face.correctName = correctName;
-        face.feedback = "dislike";
+face.feedback = "dislike";
 
-        alert(
-            `Correction saved: Face ${faceNumber} = ${correctName}`
-        );
+const submitted = await submitFeedbackToSupabase(face);
 
-        form.remove();
+if (submitted) {
+    alert(`Feedback submitted successfully for Face ${faceNumber}.`);
 
-        console.log("Corrected feedback:", face);
+    form.remove();
+
+    console.log("Feedback submitted:", face);
+}
     });
 
     form.appendChild(label);
