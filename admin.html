@@ -42,5 +42,187 @@
         </div>
     </section>
 
+<script>
+    const SUPABASE_URL =
+        "https://khenfslgffjazkvffjzw.supabase.co";
+
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtoZW5mc2xnZmZqYXprdmZmanp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNzM4MzksImV4cCI6MjExMjg0OTgzOX0.rRcwAJnYl1Ysr5ryzUh5rKHam45RVR77GsY0285DnPI";
+
+    const supabaseClient = window.supabase.createClient(
+        SUPABASE_URL,
+        SUPABASE_ANON_KEY
+    );
+
+    
+// Load pending feedback from the secure admin function
+async function loadPendingFeedback() {
+    const container = document.getElementById("pendingFeedback");
+
+    container.textContent = "Loading pending feedback...";
+
+    const { data: sessionData, error: sessionError } =
+        await supabaseClient.auth.getSession();
+
+    if (sessionError || !sessionData.session) {
+        container.textContent = "Please log in again.";
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            SUPABASE_URL + "/functions/v1/admin-feedback",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "apikey": SUPABASE_ANON_KEY,
+                    "Authorization":
+                        "Bearer " + sessionData.session.access_token
+                },
+                body: JSON.stringify({
+                    action: "list"
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || "Could not load feedback.");
+        }
+
+        container.replaceChildren();
+
+        if (result.feedback.length === 0) {
+            container.textContent = "No pending feedback found.";
+            return;
+        }
+
+        result.feedback.forEach(item => {
+            const card = document.createElement("div");
+
+            card.style.border = "1px solid #ccc";
+            card.style.padding = "15px";
+            card.style.margin = "10px 0";
+
+            
+const details = document.createElement("p");
+
+details.textContent =
+    `Face ${item.face_number} | ` +
+    `AI Prediction: ${item.predicted_name} | ` +
+    `Correction: ${item.correct_name} | ` +
+    `Feedback: ${item.feedback}`;
+
+const approveButton = document.createElement("button");
+approveButton.textContent = "Approve";
+approveButton.style.marginRight = "10px";
+approveButton.onclick = () => reviewFeedback(item.id, "approve");
+
+const rejectButton = document.createElement("button");
+rejectButton.textContent = "Reject";
+rejectButton.onclick = () => reviewFeedback(item.id, "reject");
+
+card.appendChild(details);
+card.appendChild(approveButton);
+card.appendChild(rejectButton);
+
+container.appendChild(card);
+
+        });
+
+    } catch (error) {
+        console.error("Loading feedback error:", error);
+        container.textContent = error.message;
+    }
+}
+
+
+// Approve or reject feedback
+async function reviewFeedback(feedbackId, action) {
+    const confirmed = confirm(
+        `Are you sure you want to ${action} this feedback?`
+    );
+
+    if (!confirmed) return;
+
+    const { data: sessionData } =
+        await supabaseClient.auth.getSession();
+
+    if (!sessionData.session) {
+        alert("Please log in again.");
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            SUPABASE_URL + "/functions/v1/admin-feedback",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "apikey": SUPABASE_ANON_KEY,
+                    "Authorization":
+                        "Bearer " + sessionData.session.access_token
+                },
+                body: JSON.stringify({
+                    action: action,
+                    feedback_id: feedbackId
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || "Review failed.");
+        }
+
+        alert(`Feedback ${action}d successfully!`);
+
+        await loadPendingFeedback();
+
+    } catch (error) {
+        console.error("Review error:", error);
+        alert(error.message);
+    }
+}
+
+    
+// Admin login
+document.getElementById("loginButton").addEventListener("click", async () => {
+    const email = document.getElementById("adminEmail").value.trim();
+    const password = document.getElementById("adminPassword").value;
+    const status = document.getElementById("loginStatus");
+
+    status.textContent = "Logging in...";
+
+    const { data, error } = await supabaseClient.auth.signInWithPassword({
+        email,
+        password
+    });
+
+    if (error) {
+        status.textContent = "Login failed: " + error.message;
+        return;
+    }
+
+    document.getElementById("loginSection").style.display = "none";
+    document.getElementById("dashboardSection").style.display = "block";
+    await loadPendingFeedback();
+
+    status.textContent = "";
+});
+
+// Admin logout
+document.getElementById("logoutButton").addEventListener("click", async () => {
+    await supabaseClient.auth.signOut();
+
+    document.getElementById("dashboardSection").style.display = "none";
+    document.getElementById("loginSection").style.display = "block";
+});
+
+</script>
+
 </body>
 </html>
