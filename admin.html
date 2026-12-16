@@ -1,0 +1,45 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Recognition - Admin Dashboard</title>
+</head>
+<body>
+
+    <h1>Admin Dashboard</h1>
+    <p>Private feedback management panel</p>
+
+    <section id="loginSection">
+        <h2>Admin Login</h2>
+
+        <input
+            type="email"
+            id="adminEmail"
+            placeholder="Admin email"
+        >
+
+        <input
+            type="password"
+            id="adminPassword"
+            placeholder="Password"
+        >
+
+        <button id="loginButton">Login</button>
+
+        <p id="loginStatus"></p>
+    </section>
+
+    <section id="dashboardSection" style="display: none;">
+        <h2>Pending Feedback</h2>
+
+        <button id="logoutButton">Logout</button>
+
+        <div id="pendingFeedback">
+            Loading pending feedback...
+        </div>
+    </section>
+
+</body>
+</html>
