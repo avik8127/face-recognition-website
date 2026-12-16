@@ -53,6 +53,43 @@
 
         </section>
 
+        
+        <section class="upload-section">
+
+            <h2>Image Upload & Recognition</h2>
+
+            <p>Select a photo to identify registered people.</p>
+
+            <div class="upload-controls">
+
+                <input
+                    type="file"
+                    id="imageUploadInput"
+                    accept="image/*"
+                >
+
+                <button id="analyzeImageButton" disabled>
+                    Analyze Image
+                </button>
+
+            </div>
+
+            <div class="image-container">
+
+                <img id="imagePreview" alt="Uploaded image preview">
+
+                <canvas id="imageOverlay"></canvas>
+
+            </div>
+
+            <p id="imageStatus">No image selected.</p>
+
+            <div id="imageResults">
+                No image analyzed yet.
+            </div>
+
+        </section>
+
         <section class="results-section">
 
             <h2>Recognition Results</h2>
