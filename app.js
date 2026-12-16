@@ -616,6 +616,7 @@ function displayFaceFeedback() {
     });
 }
 
+
 // Submit face feedback to Supabase
 async function submitFeedbackToSupabase(face) {
     try {
@@ -654,8 +655,14 @@ async function submitFeedbackToSupabase(face) {
         console.error("Feedback submission error:", error);
         alert(error.message);
         return false;
+
+    } finally {
+        if (window.turnstile) {
+            window.turnstile.reset();
+        }
     }
 }
+
 
 // Handle Like and Dislike clicks
 
