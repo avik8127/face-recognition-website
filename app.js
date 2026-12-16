@@ -32,6 +32,9 @@ const imageStatus =
 const imageResults =
     document.getElementById("imageResults");
 
+const imageFeedback =
+    document.getElementById("imageFeedback");
+
 // Supabase connection
 const SUPABASE_URL = "https://khenfslgffjazkvffjzw.supabase.co";
 
@@ -60,6 +63,9 @@ let faceTracks = [];
 let nextTrackId = 1;
 
 let currentCameraFacingMode = "user";
+
+// Feedback data for uploaded images
+let uploadedFaceFeedback = [];
 
 // Load AI models
 async function loadModels() {
@@ -502,6 +508,7 @@ async function analyzeUploadedImage() {
             `Found ${detections.length} face(s). Recognizing...`;
 
         const recognitionResults = [];
+        uploadedFaceFeedback = [];
 
         for (let i = 0; i < detections.length; i++) {
             const detection = detections[i];
@@ -535,11 +542,19 @@ async function analyzeUploadedImage() {
             );
 
             recognitionResults.push(`Face ${i + 1}: ${name}`);
+            uploadedFaceFeedback.push({
+    faceNumber: i + 1,
+    predictedName: name,
+    descriptor: Array.from(detection.descriptor),
+    imageType: detections.length > 1 ? "group" : "individual"
+});
         }
 
         imageResults.innerHTML = recognitionResults
             .map(result => `<p>${result}</p>`)
             .join("");
+
+        displayFaceFeedback();
 
         imageStatus.textContent = "Recognition completed.";
 
@@ -549,6 +564,80 @@ async function analyzeUploadedImage() {
     } finally {
         analyzeImageButton.disabled = false;
     }
+}
+
+
+// Display individual feedback buttons for detected faces
+function displayFaceFeedback() {
+    imageFeedback.innerHTML = "";
+
+    uploadedFaceFeedback.forEach((face) => {
+        const faceCard = document.createElement("div");
+
+        faceCard.style.padding = "12px";
+        faceCard.style.marginTop = "10px";
+        faceCard.style.border = "1px solid #ddd";
+        faceCard.style.borderRadius = "8px";
+
+        const title = document.createElement("p");
+        title.textContent =
+            `Face ${face.faceNumber}: AI predicted ${face.predictedName}`;
+
+        const likeButton = document.createElement("button");
+        likeButton.textContent = "👍 Like";
+        likeButton.style.background = "#16a34a";
+
+        const dislikeButton = document.createElement("button");
+        dislikeButton.textContent = "👎 Dislike";
+        dislikeButton.style.background = "#dc2626";
+
+        likeButton.addEventListener("click", () => {
+            handleFaceFeedback(face.faceNumber, "like");
+        });
+
+        dislikeButton.addEventListener("click", () => {
+            handleFaceFeedback(face.faceNumber, "dislike");
+        });
+
+        faceCard.appendChild(title);
+        faceCard.appendChild(likeButton);
+        faceCard.appendChild(dislikeButton);
+
+        imageFeedback.appendChild(faceCard);
+    });
+}
+
+
+// Handle Like and Dislike clicks
+function handleFaceFeedback(faceNumber, feedback) {
+    const face = uploadedFaceFeedback.find(
+        item => item.faceNumber === faceNumber
+    );
+
+    if (!face) return;
+
+    if (feedback === "like") {
+        face.correctName = face.predictedName;
+
+        alert(
+            `Thanks! Face ${faceNumber} marked as correct.`
+        );
+
+    } else {
+        const correctName = prompt(
+            `AI predicted: ${face.predictedName}\nEnter the correct person's name:`
+        );
+
+        if (!correctName || !correctName.trim()) {
+            return;
+        }
+
+        face.correctName = correctName.trim();
+    }
+
+    face.feedback = feedback;
+
+    console.log("Face feedback:", face);
 }
 
 
