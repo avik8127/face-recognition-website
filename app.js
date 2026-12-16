@@ -11,6 +11,27 @@ const statusText = document.getElementById("status");
 const cameraMessage = document.getElementById("camera-message");
 const results = document.getElementById("results");
 
+// Image upload elements
+const imageUploadInput =
+    document.getElementById("imageUploadInput");
+
+const analyzeImageButton =
+    document.getElementById("analyzeImageButton");
+
+const imagePreview =
+    document.getElementById("imagePreview");
+
+const imageOverlay =
+    document.getElementById("imageOverlay");
+
+const imageContext = imageOverlay.getContext("2d");
+
+const imageStatus =
+    document.getElementById("imageStatus");
+
+const imageResults =
+    document.getElementById("imageResults");
+
 // Supabase connection
 const SUPABASE_URL = "https://khenfslgffjazkvffjzw.supabase.co";
 
@@ -65,6 +86,7 @@ async function loadModels() {
 
         modelsLoaded = true;
         startButton.disabled = false;
+        analyzeImageButton.disabled = !imageUploadInput.files.length;
 
         statusText.textContent =
             "AI models loaded! Ready for recognition.";
@@ -353,6 +375,183 @@ async function switchCamera() {
     }
 }
 
+// Handle uploaded image selection
+imageUploadInput.addEventListener("change", () => {
+    const file = imageUploadInput.files[0];
+
+    if (!file) {
+        analyzeImageButton.disabled = true;
+        imageStatus.textContent = "No image selected.";
+        return;
+    }
+
+    if (!file.type.startsWith("image/")) {
+        imageStatus.textContent = "Please select a valid image.";
+        analyzeImageButton.disabled = true;
+        return;
+    }
+
+    imagePreview.onload = () => {
+        imagePreview.style.display = "block";
+
+        imageOverlay.width = imagePreview.naturalWidth;
+        imageOverlay.height = imagePreview.naturalHeight;
+
+        imageContext.clearRect(
+            0,
+            0,
+            imageOverlay.width,
+            imageOverlay.height
+        );
+
+        analyzeImageButton.disabled = !modelsLoaded;
+
+        imageStatus.textContent = modelsLoaded
+            ? "Image loaded. Ready for recognition."
+            : "Image loaded. Waiting for AI models...";
+    };
+
+    imagePreview.src = URL.createObjectURL(file);
+
+    imageResults.textContent = "No image analyzed yet.";
+});
+
+
+// Recognize a face from an uploaded image
+async function recognizeUploadedDescriptor(descriptor) {
+    try {
+        const response = await fetch(RECOGNITION_URL, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "apikey": SUPABASE_ANON_KEY
+            },
+            body: JSON.stringify({
+                descriptor: Array.from(descriptor)
+            })
+        });
+
+        if (!response.ok) {
+            throw new Error("Recognition request failed.");
+        }
+
+        const data = await response.json();
+
+        if (!data.name) {
+            throw new Error("Invalid recognition response.");
+        }
+
+        if (data.name === "Unknown") {
+            return "Unknown";
+        }
+
+        if (
+            typeof data.distance !== "number" ||
+            data.distance > MATCH_THRESHOLD_DISTANCE
+        ) {
+            return "Unknown";
+        }
+
+        return data.name;
+
+    } catch (error) {
+        console.error("Uploaded image recognition error:", error);
+        return "Recognition Error";
+    }
+}
+
+
+// Analyze the uploaded image
+async function analyzeUploadedImage() {
+    if (!modelsLoaded || !imagePreview.src) {
+        imageStatus.textContent = "Please wait for AI models to load.";
+        return;
+    }
+
+    analyzeImageButton.disabled = true;
+    imageStatus.textContent = "Detecting faces...";
+
+    imageContext.clearRect(
+        0,
+        0,
+        imageOverlay.width,
+        imageOverlay.height
+    );
+
+    imageResults.textContent = "";
+
+    try {
+        const detections = await faceapi
+            .detectAllFaces(
+                imagePreview,
+                new faceapi.TinyFaceDetectorOptions({
+                    inputSize: 320,
+                    scoreThreshold: 0.35
+                })
+            )
+            .withFaceLandmarks(true)
+            .withFaceDescriptors();
+
+        if (detections.length === 0) {
+            imageStatus.textContent = "No faces detected.";
+            imageResults.textContent = "No faces found in this image.";
+            return;
+        }
+
+        imageStatus.textContent =
+            `Found ${detections.length} face(s). Recognizing...`;
+
+        const recognitionResults = [];
+
+        for (let i = 0; i < detections.length; i++) {
+            const detection = detections[i];
+            const name = await recognizeUploadedDescriptor(
+                detection.descriptor
+            );
+
+            const box = detection.detection.box;
+
+            const color =
+                name === "Unknown" ? "#ff3333" :
+                name === "Recognition Error" ? "#ff9900" :
+                "#00aa00";
+
+            imageContext.strokeStyle = color;
+            imageContext.lineWidth = 3;
+            imageContext.strokeRect(
+                box.x,
+                box.y,
+                box.width,
+                box.height
+            );
+
+            imageContext.font = "bold 18px Arial";
+            imageContext.fillStyle = color;
+
+            imageContext.fillText(
+                name,
+                box.x,
+                Math.max(20, box.y - 8)
+            );
+
+            recognitionResults.push(`Face ${i + 1}: ${name}`);
+        }
+
+        imageResults.innerHTML = recognitionResults
+            .map(result => `<p>${result}</p>`)
+            .join("");
+
+        imageStatus.textContent = "Recognition completed.";
+
+    } catch (error) {
+        console.error("Image analysis error:", error);
+        imageStatus.textContent = "Image analysis failed.";
+    } finally {
+        analyzeImageButton.disabled = false;
+    }
+}
+
+
 // Live face detection and recognition
 async function detectFaces() {
     if (!detectionRunning || detectionInProgress) {
@@ -478,6 +677,7 @@ async function detectFaces() {
 startButton.addEventListener("click", startCamera);
 stopButton.addEventListener("click", stopCamera);
 switchCameraButton.addEventListener("click", switchCamera);
+analyzeImageButton.addEventListener("click", analyzeUploadedImage);
 
 // Load AI models
 window.addEventListener("load", loadModels);
