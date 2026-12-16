@@ -609,6 +609,7 @@ function displayFaceFeedback() {
 
 
 // Handle Like and Dislike clicks
+
 function handleFaceFeedback(faceNumber, feedback) {
     const face = uploadedFaceFeedback.find(
         item => item.faceNumber === faceNumber
@@ -618,27 +619,104 @@ function handleFaceFeedback(faceNumber, feedback) {
 
     if (feedback === "like") {
         face.correctName = face.predictedName;
+        face.feedback = "like";
 
-        alert(
-            `Thanks! Face ${faceNumber} marked as correct.`
-        );
-
-    } else {
-        const correctName = prompt(
-            `AI predicted: ${face.predictedName}\nEnter the correct person's name:`
-        );
-
-        if (!correctName || !correctName.trim()) {
-            return;
-        }
-
-        face.correctName = correctName.trim();
+        alert(`Face ${faceNumber} marked as correct.`);
+        return;
     }
 
-    face.feedback = feedback;
+    const faceCard = imageFeedback.children[faceNumber - 1];
 
-    console.log("Face feedback:", face);
+    if (!faceCard) return;
+
+    // Remove any previous correction form
+    const oldForm = faceCard.querySelector(".correction-form");
+    if (oldForm) oldForm.remove();
+
+    const form = document.createElement("div");
+    form.className = "correction-form";
+    form.style.marginTop = "15px";
+
+    const label = document.createElement("p");
+    label.textContent = "Select the correct identity:";
+
+    const select = document.createElement("select");
+    select.style.padding = "10px";
+    select.style.width = "100%";
+
+    const names = [
+        "Avik",
+        "Simu",
+        "Rito",
+        "Paushani",
+        "Ankana",
+        "Adrija",
+        "Deepta",
+        "Unknown / Not registered",
+        "Other"
+    ];
+
+    names.forEach(name => {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        select.appendChild(option);
+    });
+
+    const customInput = document.createElement("input");
+    customInput.type = "text";
+    customInput.placeholder = "Enter person's name";
+    customInput.style.display = "none";
+    customInput.style.width = "100%";
+    customInput.style.padding = "10px";
+    customInput.style.marginTop = "10px";
+
+    select.addEventListener("change", () => {
+        customInput.style.display =
+            select.value === "Other" ? "block" : "none";
+    });
+
+    const confirmButton = document.createElement("button");
+    confirmButton.textContent = "Confirm correction";
+    confirmButton.style.background = "#2563eb";
+    confirmButton.style.marginTop = "10px";
+
+    confirmButton.addEventListener("click", () => {
+        let correctName = select.value;
+
+        if (correctName === "Other") {
+            correctName = customInput.value.trim();
+
+            if (!correctName) {
+                alert("Please enter a person's name.");
+                return;
+            }
+        }
+
+        if (correctName === "Unknown / Not registered") {
+            correctName = "Unknown";
+        }
+
+        face.correctName = correctName;
+        face.feedback = "dislike";
+
+        alert(
+            `Correction saved: Face ${faceNumber} = ${correctName}`
+        );
+
+        form.remove();
+
+        console.log("Corrected feedback:", face);
+    });
+
+    form.appendChild(label);
+    form.appendChild(select);
+    form.appendChild(customInput);
+    form.appendChild(confirmButton);
+
+    faceCard.appendChild(form);
 }
+
 
 
 // Live face detection and recognition
