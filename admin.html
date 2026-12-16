@@ -105,6 +105,28 @@ async function loadPendingFeedback() {
             card.style.padding = "15px";
             card.style.margin = "10px 0";
 
+
+// Display the cropped face image
+if (item.image_url) {
+    const faceImage = document.createElement("img");
+
+    faceImage.src = item.image_url;
+    faceImage.alt = `Face ${item.face_number}`;
+
+    faceImage.style.width = "160px";
+    faceImage.style.height = "160px";
+    faceImage.style.objectFit = "cover";
+    faceImage.style.borderRadius = "10px";
+    faceImage.style.display = "block";
+    faceImage.style.marginBottom = "12px";
+
+    card.appendChild(faceImage);
+} else {
+    const imageMessage = document.createElement("p");
+    imageMessage.textContent = "Face image not available.";
+    card.appendChild(imageMessage);
+}
+
             
 const details = document.createElement("p");
 
