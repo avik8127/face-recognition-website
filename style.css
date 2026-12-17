@@ -1,49 +1,163 @@
 
+/* =========================================
+   FACE AI - MODERN WEBSITE DESIGN
+   ========================================= */
+
+:root {
+    --bg: #080e1c;
+    --bg-secondary: #0d1629;
+    --card: #121e33;
+    --card-hover: #192943;
+    --border: #263956;
+
+    --primary: #5688ff;
+    --primary-light: #79a6ff;
+    --purple: #895cff;
+    --cyan: #35d5ee;
+
+    --success: #28d6a0;
+    --danger: #ff667d;
+    --warning: #f5bd57;
+
+    --text: #edf3ff;
+    --muted: #93a5c2;
+}
+
 * {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
 }
 
-body {
-    font-family: Arial, sans-serif;
-    background: #f1f5f9;
-    color: #1e293b;
+html {
+    scroll-behavior: smooth;
 }
 
+body {
+    font-family: Inter, "Segoe UI", Arial, sans-serif;
+    background:
+        radial-gradient(ellipse at 15% 0%, #172c53 0%, transparent 35%),
+        radial-gradient(ellipse at 90% 15%, #21194c 0%, transparent 30%),
+        var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+}
+
+/* =========================================
+   HEADER
+   ========================================= */
+
 header {
-    background: #172554;
-    color: white;
+    position: relative;
+    overflow: hidden;
     text-align: center;
-    padding: 25px 15px;
+    padding: 55px 20px 45px;
+    background:
+        linear-gradient(120deg, #173b83, #34308a 55%, #542b91);
+    border-bottom: 1px solid #5376cb55;
+}
+
+header::before,
+header::after {
+    content: "";
+    position: absolute;
+    width: 230px;
+    height: 230px;
+    border-radius: 50%;
+    filter: blur(75px);
+    opacity: .3;
+    pointer-events: none;
+}
+
+header::before {
+    background: #32c9ff;
+    top: -150px;
+    left: 10%;
+}
+
+header::after {
+    background: #a16aff;
+    bottom: -170px;
+    right: 10%;
 }
 
 header h1 {
-    margin-bottom: 8px;
+    position: relative;
+    z-index: 1;
+    font-size: clamp(30px, 5vw, 46px);
+    font-weight: 800;
+    letter-spacing: -1.5px;
+    margin-bottom: 10px;
 }
 
+header p {
+    position: relative;
+    z-index: 1;
+    color: #d0ddff;
+    font-size: 15px;
+    letter-spacing: .4px;
+}
+
+/* =========================================
+   MAIN LAYOUT
+   ========================================= */
+
 main {
-    max-width: 900px;
-    margin: 30px auto;
-    padding: 15px;
+    width: min(1100px, 100%);
+    margin: 35px auto;
+    padding: 0 20px;
 }
 
 .camera-section,
+.upload-section,
 .results-section {
-    background: white;
-    padding: 20px;
-    border-radius: 12px;
-    margin-bottom: 20px;
-    box-shadow: 0 3px 12px #00000012;
+    position: relative;
+    background: linear-gradient(
+        145deg,
+        rgba(22, 35, 58, .97),
+        rgba(14, 25, 44, .97)
+    );
+    padding: 25px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    margin-bottom: 24px;
+    box-shadow: 0 12px 35px #00000035;
+    transition: border-color .25s, transform .25s;
 }
+
+.camera-section:hover,
+.upload-section:hover,
+.results-section:hover {
+    border-color: #4567a0;
+}
+
+/* =========================================
+   CAMERA SECTION
+   ========================================= */
 
 .camera-container {
     position: relative;
     width: 100%;
     aspect-ratio: 4 / 3;
-    background: #111;
+    background:
+        radial-gradient(circle, #172b49, #050a13 75%);
     overflow: hidden;
-    border-radius: 10px;
+    border-radius: 14px;
+    border: 1px solid #344e75;
+    box-shadow:
+        0 0 0 1px #5688ff12,
+        0 0 30px #3568ff18,
+        inset 0 0 35px #00000055;
+}
+
+.camera-container::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1px solid #5688ff22;
+    border-radius: inherit;
+    pointer-events: none;
 }
 
 @media (max-width: 600px) {
@@ -63,124 +177,170 @@ main {
 
 #overlay {
     pointer-events: none;
+    z-index: 2;
 }
 
 #camera-message {
     position: absolute;
     top: 50%;
+    left: 0;
     width: 100%;
     text-align: center;
-    color: white;
+    color: #a9bddc;
     transform: translateY(-50%);
+    padding: 20px;
+    font-size: 15px;
+    z-index: 1;
 }
+
+/* =========================================
+   BUTTONS
+   ========================================= */
 
 .controls {
     display: flex;
     justify-content: center;
     gap: 12px;
-    margin-top: 20px;
+    margin-top: 22px;
     flex-wrap: wrap;
 }
 
 button {
-    padding: 12px 22px;
-    border: none;
-    border-radius: 7px;
-    background: #2563eb;
+    padding: 12px 23px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #397cff, #6259ed);
     color: white;
     cursor: pointer;
-    font-size: 15px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: .2px;
+    box-shadow: 0 5px 16px #356cff25;
+    transition:
+        transform .2s,
+        filter .2s,
+        box-shadow .2s;
+}
+
+button:hover:not(:disabled) {
+    filter: brightness(1.16);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px #5688ff45;
+}
+
+button:active:not(:disabled) {
+    transform: translateY(0);
 }
 
 button:disabled {
-    background: #999;
+    background: #344258;
+    color: #8190a8;
+    border-color: #40516b;
     cursor: not-allowed;
+    box-shadow: none;
+    transform: none;
 }
 
 #stopButton {
-    background: #dc2626;
+    background: linear-gradient(135deg, #e74e68, #bd3152);
+    box-shadow: 0 5px 16px #e74e6825;
 }
+
+#switchCameraButton {
+    background: linear-gradient(135deg, #754fe0, #5437ac);
+}
+
+/* =========================================
+   STATUS
+   ========================================= */
 
 #status {
     text-align: center;
-    margin-top: 15px;
-    color: #555;
+    margin-top: 19px;
+    color: var(--primary-light);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 11px;
+    background: #5688ff0c;
+    border: 1px solid #5688ff20;
+    border-radius: 9px;
 }
 
+/* =========================================
+   SECTION HEADINGS
+   ========================================= */
+
+.camera-section h2,
+.upload-section h2,
 .results-section h2 {
-    margin-bottom: 15px;
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 9px;
+    color: var(--text);
+    letter-spacing: -.3px;
 }
 
-.person {
-    padding: 12px;
-    background: #f1f5f9;
-    margin: 8px 0;
-    border-radius: 7px;
-}
-
-footer {
-    text-align: center;
-    padding: 20px;
-    color: #666;
-}
-
-@media (max-width: 600px) {
-    main {
-        margin: 15px auto;
-    }
-
-    header h1 {
-        font-size: 23px;
-    }
-}
-
-
-/* Image Upload Section */
-
-.upload-section {
-    background: white;
-    padding: 20px;
-    border-radius: 12px;
+.upload-section > p {
+    color: var(--muted);
+    font-size: 14px;
     margin-bottom: 20px;
-    box-shadow: 0 3px 12px #00000012;
 }
 
-.upload-section h2 {
-    margin-bottom: 10px;
-}
-
-.upload-section p {
-    margin-bottom: 15px;
-}
+/* =========================================
+   IMAGE UPLOAD
+   ========================================= */
 
 .upload-controls {
     display: flex;
     gap: 12px;
     flex-wrap: wrap;
     align-items: center;
-    margin-bottom: 20px;
+    margin-bottom: 22px;
 }
 
 #imageUploadInput {
     max-width: 100%;
+    flex: 1;
+    min-width: 180px;
+    padding: 11px;
+    color: var(--muted);
+    background: #0c1729;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+}
+
+#imageUploadInput::file-selector-button {
+    background: #294b82;
+    color: white;
+    border: none;
+    padding: 9px 13px;
+    border-radius: 6px;
+    margin-right: 12px;
+    cursor: pointer;
 }
 
 #analyzeImageButton {
-    background: #2563eb;
+    background: linear-gradient(135deg, #397cff, #7754e9);
+}
+
+.image-container {
+    position: relative;
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 auto;
+    overflow: hidden;
+    border-radius: 12px;
+    background: #080e1c;
 }
 
 #imagePreview {
     display: none;
     max-width: 100%;
-    max-height: 500px;
+    max-height: 550px;
     object-fit: contain;
-    border-radius: 8px;
-}
-
-.image-container {
-    position: relative;
-    display: inline-block;
-    max-width: 100%;
+    border-radius: 12px;
+    border: 1px solid var(--border);
 }
 
 #imageOverlay {
@@ -193,21 +353,197 @@ footer {
 }
 
 #imageStatus {
-    margin-top: 15px;
-    color: #555;
+    margin-top: 17px;
+    color: var(--primary-light);
+    font-size: 13px;
 }
 
 #imageResults {
-    margin-top: 15px;
+    margin-top: 18px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.8;
 }
 
+/* =========================================
+   RESULTS
+   ========================================= */
+
+.results-section h2 {
+    margin-bottom: 17px;
+}
+
+#results {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+.person {
+    padding: 15px 17px;
+    background: linear-gradient(120deg, #1b2e4c, #17253c);
+    margin: 10px 0;
+    border-radius: 11px;
+    border: 1px solid #344b6b;
+    border-left: 3px solid var(--primary);
+    transition: .2s;
+}
+
+.person:hover {
+    background: var(--card-hover);
+    transform: translateX(3px);
+}
+
+/* =========================================
+   FEEDBACK AREA
+   ========================================= */
+
+#imageFeedback {
+    margin-top: 18px;
+    color: var(--text);
+}
+
+#imageFeedback input,
+#imageFeedback select,
+#imageFeedback textarea {
+    max-width: 100%;
+    padding: 11px;
+    background: #0c1729;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+#imageFeedback button {
+    margin: 5px 5px 5px 0;
+}
+
+#imageFeedback img {
+    max-width: 100%;
+    border-radius: 10px;
+}
+
+/* =========================================
+   TURNSTILE
+   ========================================= */
+
+.cf-turnstile {
+    margin-top: 20px;
+    max-width: 100%;
+    overflow: hidden;
+}
+
+/* =========================================
+   FOOTER
+   ========================================= */
+
+footer {
+    text-align: center;
+    padding: 25px 15px;
+    margin-top: 40px;
+    color: #8295b4;
+    background: #0b1425;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+}
+
+/* =========================================
+   SCROLLBAR
+   ========================================= */
+
+::-webkit-scrollbar {
+    width: 9px;
+}
+
+::-webkit-scrollbar-track {
+    background: #080e1c;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #354b70;
+    border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #5688ff;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+   ========================================= */
+
 @media (max-width: 600px) {
+    main {
+        margin: 18px auto;
+        padding: 0 12px;
+    }
+
+    header {
+        padding: 38px 15px;
+    }
+
+    header h1 {
+        font-size: 27px;
+    }
+
+    header p {
+        font-size: 12px;
+    }
+
+    .camera-section,
+    .upload-section,
+    .results-section {
+        padding: 16px;
+        border-radius: 13px;
+        margin-bottom: 17px;
+    }
+
+    .camera-section h2,
+    .upload-section h2,
+    .results-section h2 {
+        font-size: 18px;
+    }
+
+    .controls {
+        gap: 9px;
+    }
+
+    .controls button {
+        flex: 1 1 42%;
+        padding: 12px 10px;
+        font-size: 13px;
+    }
+
     .upload-controls {
         flex-direction: column;
         align-items: stretch;
     }
 
+    #imageUploadInput {
+        width: 100%;
+    }
+
     #analyzeImageButton {
         width: 100%;
+    }
+
+    #imagePreview {
+        max-height: 420px;
+    }
+
+    footer {
+        font-size: 12px;
+    }
+}
+
+/* REDUCED MOTION ACCESSIBILITY */
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+        animation-duration: .01ms !important;
     }
 }
