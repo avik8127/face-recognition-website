@@ -433,7 +433,7 @@ imageUploadInput.addEventListener("change", () => {
 
 
 // Recognize a face from an uploaded image
-async function recognizeUploadedDescriptor(descriptor) {
+async function recognizeUploadedDescriptor(descriptor, faceNumber) {
     try {
         const response = await fetch(RECOGNITION_URL, {
             method: "POST",
@@ -442,7 +442,9 @@ async function recognizeUploadedDescriptor(descriptor) {
                 "apikey": SUPABASE_ANON_KEY
             },
             body: JSON.stringify({
-                descriptor: Array.from(descriptor)
+                descriptor: Array.from(descriptor),
+                face_number: faceNumber
+
             })
         });
 
@@ -563,9 +565,7 @@ async function analyzeUploadedImage() {
 
         for (let i = 0; i < detections.length; i++) {
             const detection = detections[i];
-            const name = await recognizeUploadedDescriptor(
-                detection.descriptor
-            );
+            const name = await recognizeUploadedDescriptor(detection.descriptor,i + 1);
 
             const box = detection.detection.box;
 
