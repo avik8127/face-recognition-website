@@ -540,7 +540,7 @@ async function analyzeUploadedImage() {
             .detectAllFaces(
                 imagePreview,
                 new faceapi.TinyFaceDetectorOptions({
-                    inputSize: 320,
+                    inputSize: 608,
                     scoreThreshold: 0.35
                 })
             )
