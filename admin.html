@@ -2,63 +2,817 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Face Recognition - Admin Dashboard</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Face AI | Admin Dashboard</title>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+:root {
+    --bg: #0b1120;
+    --sidebar: #101a2d;
+    --panel: #151f33;
+    --panel2: #1b2940;
+    --border: #293850;
+    --text: #edf3ff;
+    --muted: #91a2bc;
+    --blue: #5688ff;
+    --green: #27c995;
+    --red: #f16c78;
+    --yellow: #f4bb55;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: Inter, Segoe UI, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+}
+
+button, input, select {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+    border: none;
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* LOGIN */
+
+#loginSection {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background:
+        radial-gradient(circle at 20% 20%, #1b3764 0, transparent 35%),
+        radial-gradient(circle at 80% 80%, #202b52 0, transparent 35%),
+        var(--bg);
+}
+
+.login-card {
+    width: 100%;
+    max-width: 420px;
+    padding: 38px;
+    background: rgba(21,31,51,.95);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    box-shadow: 0 25px 70px #0006;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin-bottom: 32px;
+}
+
+.brand-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: linear-gradient(135deg,#3978ff,#805cff);
+    display: grid;
+    place-items: center;
+    font-size: 25px;
+}
+
+.brand h2 {
+    font-size: 20px;
+}
+
+.brand p {
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    margin-top: 4px;
+}
+
+.login-card h1 {
+    font-size: 27px;
+    margin-bottom: 8px;
+}
+
+.subtitle {
+    color: var(--muted);
+    font-size: 14px;
+    margin-bottom: 28px;
+    line-height: 1.6;
+}
+
+.field {
+    margin-bottom: 18px;
+}
+
+.field label {
+    display: block;
+    margin-bottom: 9px;
+    font-size: 13px;
+    color: #c5d1e5;
+}
+
+.field input {
+    width: 100%;
+    padding: 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #0d1729;
+    color: white;
+    outline: none;
+}
+
+.field input:focus {
+    border-color: var(--blue);
+}
+
+.primary-btn {
+    background: linear-gradient(135deg,#3978ff,#625dff);
+    color: white;
+    padding: 13px 20px;
+    border-radius: 10px;
+    font-weight: 600;
+    transition: .2s;
+}
+
+.primary-btn:hover {
+    filter: brightness(1.15);
+    transform: translateY(-1px);
+}
+
+.login-card .primary-btn {
+    width: 100%;
+    margin-top: 8px;
+}
+
+#loginStatus {
+    color: var(--red);
+    font-size: 13px;
+    margin-top: 16px;
+    line-height: 1.5;
+}
+
+/* DASHBOARD */
+
+#dashboardSection {
+    min-height: 100vh;
+    display: flex;
+}
+
+.sidebar {
+    width: 250px;
+    background: var(--sidebar);
+    border-right: 1px solid var(--border);
+    padding: 25px 18px;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+.sidebar .brand {
+    margin-bottom: 45px;
+}
+
+.nav-label {
+    color: #667b9c;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    font-weight: 700;
+    margin: 0 10px 14px;
+}
+
+.nav-item {
+    padding: 13px 14px;
+    border-radius: 10px;
+    color: var(--muted);
+    margin-bottom: 7px;
+    font-size: 14px;
+}
+
+.nav-item.active {
+    background: #243b66;
+    color: white;
+    border: 1px solid #35558b;
+}
+
+.nav-item span {
+    margin-right: 10px;
+}
+
+.sidebar-bottom {
+    margin-top: auto;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+}
+
+.admin-profile {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 10px 4px 18px;
+}
+
+.avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #344d7d;
+    display: grid;
+    place-items: center;
+    font-weight: bold;
+}
+
+.admin-profile small {
+    color: var(--muted);
+    display: block;
+    margin-top: 4px;
+}
+
+.logout-btn {
+    width: 100%;
+    padding: 12px;
+    background: #30212c;
+    color: #ff9da5;
+    border-radius: 9px;
+}
+
+.main-content {
+    flex: 1;
+    min-width: 0;
+    padding: 34px;
+}
+
+.topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 32px;
+}
+
+.topbar h1 {
+    font-size: 27px;
+    margin-bottom: 7px;
+}
+
+.topbar p {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.admin-badge {
+    background: #1b345c;
+    color: #91b8ff;
+    padding: 9px 14px;
+    border-radius: 30px;
+    font-size: 12px;
+}
+
+/* STATISTICS */
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: 18px;
+    margin-bottom: 30px;
+}
+
+.stat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    padding: 21px;
+}
+
+.stat-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.stat-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    display: grid;
+    place-items: center;
+    font-size: 19px;
+}
+
+.blue-bg { background: #203b68; }
+.yellow-bg { background: #514126; }
+.green-bg { background: #164b42; }
+
+.stat-number {
+    font-size: 30px;
+    font-weight: 700;
+    margin-top: 17px;
+}
+
+.stat-label {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 5px;
+}
+
+/* FEEDBACK */
+
+.section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 19px;
+}
+
+.section-header h2 {
+    font-size: 19px;
+}
+
+.section-header p {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 5px;
+}
+
+.toolbar {
+    display: flex;
+    gap: 11px;
+    margin-bottom: 20px;
+}
+
+.toolbar input,
+.toolbar select {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 12px;
+    outline: none;
+    min-width: 0;
+}
+
+.toolbar input {
+    flex: 1;
+}
+
+.toolbar select {
+    width: 170px;
+}
+
+.export-btn {
+    padding: 11px 15px;
+    background: #1b3455;
+    color: #a8c9ff;
+    border: 1px solid #345782;
+    border-radius: 9px;
+    white-space: nowrap;
+}
+
+.feedback-list {
+    display: grid;
+    gap: 16px;
+}
+
+.feedback-card {
+    display: grid;
+    grid-template-columns: 170px minmax(0,1fr);
+    gap: 22px;
+    padding: 19px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    transition: .2s;
+}
+
+.feedback-card:hover {
+    border-color: #496a9f;
+    transform: translateY(-2px);
+}
+
+.face-preview {
+    width: 170px;
+    height: 170px;
+    object-fit: cover;
+    border-radius: 12px;
+    background: var(--panel2);
+}
+
+.no-image {
+    width: 170px;
+    height: 170px;
+    background: var(--panel2);
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+    padding: 10px;
+}
+
+.feedback-details {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.feedback-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.feedback-title h3 {
+    font-size: 16px;
+}
+
+.status {
+    padding: 6px 10px;
+    border-radius: 30px;
+    background: #514126;
+    color: #ffd27c;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .6px;
+}
+
+.detail-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 11px;
+    font-size: 13px;
+    flex-wrap: wrap;
+}
+
+.detail-label {
+    color: var(--muted);
+}
+
+.detail-value {
+    color: #e3ebf8;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.feedback-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: auto;
+    padding-top: 13px;
+}
+
+.approve-btn,
+.reject-btn {
+    padding: 10px 17px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 12px;
+}
+
+.approve-btn {
+    background: #17483d;
+    color: #70e5bb;
+}
+
+.reject-btn {
+    background: #492832;
+    color: #ff9ba5;
+}
+
+.approve-btn:hover { background: #21634f; }
+.reject-btn:hover { background: #66313c; }
+
+.empty-state {
+    text-align: center;
+    padding: 55px 20px;
+    border: 1px dashed var(--border);
+    border-radius: 15px;
+    color: var(--muted);
+}
+
+.empty-state .icon {
+    font-size: 38px;
+    margin-bottom: 12px;
+}
+
+.empty-state h3 {
+    color: var(--text);
+    margin-bottom: 8px;
+}
+
+#dashboardMessage {
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 15px;
+}
+
+@media(max-width: 900px) {
+    .sidebar {
+        width: 205px;
+    }
+
+    .main-content {
+        padding: 25px 20px;
+    }
+}
+
+@media(max-width: 650px) {
+    #dashboardSection {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        width: 100%;
+        padding: 14px 18px;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .sidebar .brand {
+        margin-bottom: 15px;
+    }
+
+    .sidebar .nav-label,
+    .sidebar-bottom {
+        display: none;
+    }
+
+    .nav-item {
+        display: inline-block;
+        margin: 0 5px 0 0;
+        padding: 10px;
+    }
+
+    .main-content {
+        padding: 22px 15px;
+    }
+
+    .stats-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+    }
+
+    .stat-card {
+        padding: 15px;
+    }
+
+    .toolbar {
+        flex-wrap: wrap;
+    }
+
+    .toolbar input {
+        flex-basis: 100%;
+    }
+
+    .toolbar select {
+        flex: 1;
+        width: auto;
+    }
+
+    .feedback-card {
+        grid-template-columns: 1fr;
+        gap: 15px;
+    }
+
+    .face-preview,
+    .no-image {
+        width: 100%;
+        height: 230px;
+    }
+
+    .section-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .topbar h1 {
+        font-size: 23px;
+    }
+}
+</style>
 </head>
+
 <body>
 
-    <h1>Admin Dashboard</h1>
-    <p>Private feedback management panel</p>
+<!-- LOGIN -->
 
-    <section id="loginSection">
-        <h2>Admin Login</h2>
+<section id="loginSection">
+    <div class="login-card">
+        <div class="brand">
+            <div class="brand-icon">⌖</div>
+            <div>
+                <h2>FACE AI</h2>
+                <p>ADMINISTRATION PANEL</p>
+            </div>
+        </div>
 
-        <input
-            type="email"
-            id="adminEmail"
-            placeholder="Admin email"
-        >
+        <h1>Welcome back</h1>
+        <p class="subtitle">
+            Sign in to manage face recognition feedback and review submissions.
+        </p>
 
-        <input
-            type="password"
-            id="adminPassword"
-            placeholder="Password"
-        >
+        <div class="field">
+            <label for="adminEmail">Email address</label>
+            <input type="email" id="adminEmail"
+                   placeholder="Enter admin email">
+        </div>
 
-        <button id="loginButton">Login</button>
+        <div class="field">
+            <label for="adminPassword">Password</label>
+            <input type="password" id="adminPassword"
+                   placeholder="Enter password">
+        </div>
+
+        <button class="primary-btn" id="loginButton">
+            Sign in to Dashboard
+        </button>
 
         <p id="loginStatus"></p>
-    </section>
+    </div>
+</section>
 
-    <section id="dashboardSection" style="display: none;">
-        <h2>Pending Feedback</h2>
 
-        <button id="logoutButton">Logout</button>
+<!-- DASHBOARD -->
 
-        <div id="pendingFeedback">
-            Loading pending feedback...
+<section id="dashboardSection" class="hidden">
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon">⌖</div>
+            <div>
+                <h2>FACE AI</h2>
+                <p>ADMIN PANEL</p>
+            </div>
         </div>
-    </section>
+
+        <p class="nav-label">WORKSPACE</p>
+
+        <div class="nav-item active">
+            <span>▦</span> Dashboard
+        </div>
+
+        <div class="nav-item">
+            <span>◉</span> Feedback Review
+        </div>
+
+        <div class="sidebar-bottom">
+            <div class="admin-profile">
+                <div class="avatar">A</div>
+                <div>
+                    <strong>Administrator</strong>
+                    <small>Secure account</small>
+                </div>
+            </div>
+
+            <button class="logout-btn" id="logoutButton">
+                ↪ Logout
+            </button>
+        </div>
+    </aside>
+
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <h1>Dashboard Overview</h1>
+                <p>Monitor and manage face recognition feedback.</p>
+            </div>
+
+            <span class="admin-badge">● ADMIN ACCESS</span>
+        </header>
+
+
+        <!-- STATISTICS -->
+
+        <div class="stats-grid">
+
+            <div class="stat-card">
+                <div class="stat-top">
+                    <span class="stat-label">Pending feedback loaded</span>
+                    <div class="stat-icon blue-bg">▤</div>
+                </div>
+                <div class="stat-number" id="pendingCount">—</div>
+                <div class="stat-label">Awaiting review</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-top">
+                    <span class="stat-label">Review status</span>
+                    <div class="stat-icon yellow-bg">◷</div>
+                </div>
+                <div class="stat-number" id="reviewStatus">—</div>
+                <div class="stat-label">Current queue</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-top">
+                    <span class="stat-label">Dashboard connection</span>
+                    <div class="stat-icon green-bg">✓</div>
+                </div>
+                <div class="stat-number" style="font-size:23px">
+                    Secure
+                </div>
+                <div class="stat-label">Admin authenticated session</div>
+            </div>
+
+        </div>
+
+
+        <!-- FEEDBACK -->
+
+        <section>
+            <div class="section-header">
+                <div>
+                    <h2>Feedback Management</h2>
+                    <p>Review submissions and verify recognition corrections.</p>
+                </div>
+
+                <button class="export-btn" id="exportButton">
+                    ↓ Export CSV
+                </button>
+            </div>
+
+            <div class="toolbar">
+                <input
+                    type="search"
+                    id="searchInput"
+                    placeholder="Search predicted or corrected name..."
+                >
+
+                <select id="feedbackFilter">
+                    <option value="all">All feedback</option>
+                    <option value="like">Like</option>
+                    <option value="dislike">Dislike</option>
+                </select>
+
+                <button class="export-btn" id="refreshButton">
+                    ↻ Refresh
+                </button>
+            </div>
+
+            <p id="dashboardMessage"></p>
+
+            <div id="pendingFeedback" class="feedback-list">
+                <div class="empty-state">
+                    <div class="icon">◷</div>
+                    Loading feedback...
+                </div>
+            </div>
+        </section>
+
+    </main>
+</section>
+
 
 <script>
-    const SUPABASE_URL =
-        "https://khenfslgffjazkvffjzw.supabase.co";
+const SUPABASE_URL =
+    "https://khenfslgffjazkvffjzw.supabase.co";
 
-    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtoZW5mc2xnZmZqYXprdmZmanp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNzM4MzksImV4cCI6MjExMjg0OTgzOX0.rRcwAJnYl1Ysr5ryzUh5rKHam45RVR77GsY0285DnPI";
+// Keep your existing public anon key here.
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtoZW5mc2xnZmZqYXprdmZmanp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNzM4MzksImV4cCI6MjExMjg0OTgzOX0.rRcwAJnYl1Ysr5ryzUh5rKHam45RVR77GsY0285DnPI";
 
-    const supabaseClient = window.supabase.createClient(
-        SUPABASE_URL,
-        SUPABASE_ANON_KEY
-    );
+const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_ANON_KEY
+);
 
-    
-// Load pending feedback from the secure admin function
+let currentFeedback = [];
+
+
+function createElement(tag, className, text) {
+    const element = document.createElement(tag);
+
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
+
+    return element;
+}
+
+
+// LOAD FEEDBACK
+
 async function loadPendingFeedback() {
     const container = document.getElementById("pendingFeedback");
 
-    container.textContent = "Loading pending feedback...";
+    container.replaceChildren(
+        createElement("div", "empty-state", "Loading feedback...")
+    );
 
     const { data: sessionData, error: sessionError } =
         await supabaseClient.auth.getSession();
@@ -88,70 +842,23 @@ async function loadPendingFeedback() {
         const result = await response.json();
 
         if (!response.ok || !result.success) {
-            throw new Error(result.error || "Could not load feedback.");
+            throw new Error(
+                result.error || "Could not load feedback."
+            );
         }
 
-        container.replaceChildren();
+        currentFeedback = result.feedback || [];
 
-        if (result.feedback.length === 0) {
-            container.textContent = "No pending feedback found.";
-            return;
-        }
+        document.getElementById("pendingCount").textContent =
+            currentFeedback.length;
 
-        result.feedback.forEach(item => {
-            const card = document.createElement("div");
+        document.getElementById("reviewStatus").textContent =
+            currentFeedback.length === 0 ? "Clear" : "Pending";
 
-            card.style.border = "1px solid #ccc";
-            card.style.padding = "15px";
-            card.style.margin = "10px 0";
+        document.getElementById("dashboardMessage").textContent =
+            `${currentFeedback.length} pending submission(s) loaded.`;
 
-
-// Display the cropped face image
-if (item.image_url) {
-    const faceImage = document.createElement("img");
-
-    faceImage.src = item.image_url;
-    faceImage.alt = `Face ${item.face_number}`;
-
-    faceImage.style.width = "160px";
-    faceImage.style.height = "160px";
-    faceImage.style.objectFit = "cover";
-    faceImage.style.borderRadius = "10px";
-    faceImage.style.display = "block";
-    faceImage.style.marginBottom = "12px";
-
-    card.appendChild(faceImage);
-} else {
-    const imageMessage = document.createElement("p");
-    imageMessage.textContent = "Face image not available.";
-    card.appendChild(imageMessage);
-}
-
-            
-const details = document.createElement("p");
-
-details.textContent =
-    `Face ${item.face_number} | ` +
-    `AI Prediction: ${item.predicted_name} | ` +
-    `Correction: ${item.correct_name} | ` +
-    `Feedback: ${item.feedback}`;
-
-const approveButton = document.createElement("button");
-approveButton.textContent = "Approve";
-approveButton.style.marginRight = "10px";
-approveButton.onclick = () => reviewFeedback(item.id, "approve");
-
-const rejectButton = document.createElement("button");
-rejectButton.textContent = "Reject";
-rejectButton.onclick = () => reviewFeedback(item.id, "reject");
-
-card.appendChild(details);
-card.appendChild(approveButton);
-card.appendChild(rejectButton);
-
-container.appendChild(card);
-
-        });
+        renderFeedback();
 
     } catch (error) {
         console.error("Loading feedback error:", error);
@@ -160,7 +867,145 @@ container.appendChild(card);
 }
 
 
-// Approve or reject feedback
+// RENDER FEEDBACK CARDS
+
+function renderFeedback() {
+    const container = document.getElementById("pendingFeedback");
+    const search = document.getElementById("searchInput")
+        .value.trim().toLowerCase();
+
+    const filter = document.getElementById("feedbackFilter").value;
+
+    const filtered = currentFeedback.filter(item => {
+        const matchesSearch =
+            String(item.predicted_name || "").toLowerCase().includes(search) ||
+            String(item.correct_name || "").toLowerCase().includes(search);
+
+        const matchesFilter =
+            filter === "all" || item.feedback === filter;
+
+        return matchesSearch && matchesFilter;
+    });
+
+    container.replaceChildren();
+
+    if (filtered.length === 0) {
+        const empty = createElement("div", "empty-state");
+
+        empty.appendChild(
+            createElement("div", "icon", "✓")
+        );
+
+        empty.appendChild(
+            createElement("h3", "", "No feedback found")
+        );
+
+        empty.appendChild(
+            createElement(
+                "p",
+                "",
+                currentFeedback.length === 0
+                    ? "Your review queue is currently empty."
+                    : "Try changing your search or filter."
+            )
+        );
+
+        container.appendChild(empty);
+        return;
+    }
+
+    filtered.forEach(item => {
+        const card = createElement("article", "feedback-card");
+
+        if (item.image_url) {
+            const image = createElement("img", "face-preview");
+
+            image.src = item.image_url;
+            image.alt = `Face ${item.face_number}`;
+            image.loading = "lazy";
+
+            card.appendChild(image);
+        } else {
+            card.appendChild(
+                createElement(
+                    "div",
+                    "no-image",
+                    "Face image not available"
+                )
+            );
+        }
+
+        const details = createElement("div", "feedback-details");
+
+        const titleRow = createElement("div", "feedback-title");
+
+        titleRow.appendChild(
+            createElement("h3", "", `Face #${item.face_number}`)
+        );
+
+        titleRow.appendChild(
+            createElement("span", "status", "PENDING")
+        );
+
+        details.appendChild(titleRow);
+
+        function addDetail(label, value) {
+            const row = createElement("div", "detail-row");
+
+            row.appendChild(
+                createElement("span", "detail-label", label + ":")
+            );
+
+            row.appendChild(
+                createElement("span", "detail-value", String(value ?? "—"))
+            );
+
+            details.appendChild(row);
+        }
+
+        addDetail("AI prediction", item.predicted_name);
+        addDetail("Correct identity", item.correct_name);
+        addDetail("Feedback", item.feedback);
+        addDetail("Image type", item.image_type);
+
+        if (item.created_at) {
+            addDetail(
+                "Submitted",
+                new Date(item.created_at).toLocaleString()
+            );
+        }
+
+        const actions = createElement("div", "feedback-actions");
+
+        const approve = createElement(
+            "button",
+            "approve-btn",
+            "✓ Approve"
+        );
+
+        approve.onclick = () =>
+            reviewFeedback(item.id, "approve");
+
+        const reject = createElement(
+            "button",
+            "reject-btn",
+            "✕ Reject"
+        );
+
+        reject.onclick = () =>
+            reviewFeedback(item.id, "reject");
+
+        actions.append(approve, reject);
+        details.appendChild(actions);
+
+        card.appendChild(details);
+        container.appendChild(card);
+    });
+}
+
+
+// APPROVE OR REJECT
+
 async function reviewFeedback(feedbackId, action) {
     const confirmed = confirm(
         `Are you sure you want to ${action} this feedback?`
@@ -188,7 +1033,7 @@ async function reviewFeedback(feedbackId, action) {
                         "Bearer " + sessionData.session.access_token
                 },
                 body: JSON.stringify({
-                    action: action,
+                    action,
                     feedback_id: feedbackId
                 })
             }
@@ -210,39 +1055,124 @@ async function reviewFeedback(feedbackId, action) {
     }
 }
 
-    
-// Admin login
-document.getElementById("loginButton").addEventListener("click", async () => {
-    const email = document.getElementById("adminEmail").value.trim();
-    const password = document.getElementById("adminPassword").value;
-    const status = document.getElementById("loginStatus");
 
-    status.textContent = "Logging in...";
+// CSV EXPORT - METADATA ONLY
 
-    const { data, error } = await supabaseClient.auth.signInWithPassword({
-        email,
-        password
-    });
-
-    if (error) {
-        status.textContent = "Login failed: " + error.message;
+function exportCSV() {
+    if (currentFeedback.length === 0) {
+        alert("There is no pending feedback to export.");
         return;
     }
 
-    document.getElementById("loginSection").style.display = "none";
-    document.getElementById("dashboardSection").style.display = "block";
-    await loadPendingFeedback();
+    const columns = [
+        "id",
+        "face_number",
+        "predicted_name",
+        "correct_name",
+        "feedback",
+        "image_type",
+        "created_at",
+        "status"
+    ];
 
-    status.textContent = "";
-});
+    function escapeCSV(value) {
+        const text = String(value ?? "");
+        return '"' + text.replace(/"/g, '""') + '"';
+    }
 
-// Admin logout
-document.getElementById("logoutButton").addEventListener("click", async () => {
-    await supabaseClient.auth.signOut();
+    const rows = [
+        columns.join(","),
+        ...currentFeedback.map(item =>
+            columns.map(column => escapeCSV(item[column])).join(",")
+        )
+    ];
 
-    document.getElementById("dashboardSection").style.display = "none";
-    document.getElementById("loginSection").style.display = "block";
-});
+    const blob = new Blob(
+        [rows.join("\r\n")],
+        { type: "text/csv;charset=utf-8;" }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "pending-face-feedback.csv";
+
+    link.click();
+
+    URL.revokeObjectURL(url);
+}
+
+
+// LOGIN
+
+document.getElementById("loginButton")
+    .addEventListener("click", async () => {
+
+        const email =
+            document.getElementById("adminEmail").value.trim();
+
+        const password =
+            document.getElementById("adminPassword").value;
+
+        const status =
+            document.getElementById("loginStatus");
+
+        status.textContent = "Authenticating...";
+
+        const { data, error } =
+            await supabaseClient.auth.signInWithPassword({
+                email,
+                password
+            });
+
+        if (error) {
+            status.textContent = "Login failed: " + error.message;
+            return;
+        }
+
+        document.getElementById("loginSection")
+            .classList.add("hidden");
+
+        document.getElementById("dashboardSection")
+            .classList.remove("hidden");
+
+        await loadPendingFeedback();
+    });
+
+
+// LOGOUT
+
+document.getElementById("logoutButton")
+    .addEventListener("click", async () => {
+
+        await supabaseClient.auth.signOut();
+
+        currentFeedback = [];
+
+        document.getElementById("dashboardSection")
+            .classList.add("hidden");
+
+        document.getElementById("loginSection")
+            .classList.remove("hidden");
+
+        document.getElementById("adminPassword").value = "";
+    });
+
+
+// FILTERS AND BUTTONS
+
+document.getElementById("searchInput")
+    .addEventListener("input", renderFeedback);
+
+document.getElementById("feedbackFilter")
+    .addEventListener("change", renderFeedback);
+
+document.getElementById("refreshButton")
+    .addEventListener("click", loadPendingFeedback);
+
+document.getElementById("exportButton")
+    .addEventListener("click", exportCSV);
 
 </script>
 
