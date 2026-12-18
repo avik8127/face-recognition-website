@@ -271,8 +271,10 @@ function drawChakra(x, y, size, time) {
 
     ctx.save();
     ctx.translate(x, y);
+    // Give the Chakra a horizontal, disc-like perspective
+ctx.scale(1, 0.38);
 
-    const radius = size * 0.5;
+    const radius = size * 1;
 
     // Golden glow
     const glow = ctx.createRadialGradient(
@@ -338,6 +340,44 @@ function drawChakra(x, y, size, time) {
 }
 
 
+function isFingerExtended(landmarks, tipIndex, pipIndex) {
+
+    const wrist = landmarks[0];
+    const tip = landmarks[tipIndex];
+    const pip = landmarks[pipIndex];
+
+    const tipDistance = Math.hypot(
+        tip.x - wrist.x,
+        tip.y - wrist.y
+    );
+
+    const pipDistance = Math.hypot(
+        pip.x - wrist.x,
+        pip.y - wrist.y
+    );
+
+    return tipDistance > pipDistance * 1.15;
+}
+
+function detectShinobiGesture(landmarks) {
+
+    const index = isFingerExtended(landmarks, 8, 6);
+    const middle = isFingerExtended(landmarks, 12, 10);
+    const ring = isFingerExtended(landmarks, 16, 14);
+    const pinky = isFingerExtended(landmarks, 20, 18);
+
+    const openPalm = index && middle && ring && pinky;
+
+    const indexOnly = index && !middle && !ring && !pinky;
+
+    if (openPalm) return "rasengan";
+
+    if (indexOnly) return "chakra";
+
+    return "none";
+}
+
+
 // --------------------------------------------------
 // CAMERA + HAND TRACKING LOOP
 // --------------------------------------------------
@@ -385,8 +425,18 @@ function renderLoop() {
 
             drawHandLandmarks(landmarks);
            
-// Palm centre - Rasengan position
 
+const gesture = detectShinobiGesture(landmarks);
+
+const time = performance.now() / 1000;
+
+// Estimate hand size
+const handSize = Math.hypot(
+    (landmarks[9].x - landmarks[0].x) * canvas.width,
+    (landmarks[9].y - landmarks[0].y) * canvas.height
+);
+
+// Palm centre
 const palmPoints = [0, 5, 9, 13, 17];
 
 let palmX = 0;
@@ -400,35 +450,47 @@ for (const index of palmPoints) {
 palmX = (palmX / palmPoints.length) * canvas.width;
 palmY = (palmY / palmPoints.length) * canvas.height;
 
-// Index fingertip - Chakra position
+// Only open palm activates Rasengan
+if (gesture === "rasengan") {
 
-const fingerX = landmarks[8].x * canvas.width;
-const fingerY = landmarks[8].y * canvas.height;
+    drawRasengan(
+        palmX,
+        palmY,
+        handSize * 0.9,
+        time
+    );
 
-// Estimate hand size using wrist and middle finger base
+}
 
-const handSize = Math.hypot(
-    (landmarks[9].x - landmarks[0].x) * canvas.width,
-    (landmarks[9].y - landmarks[0].y) * canvas.height
-);
+// Only raised index finger activates Chakra
+else if (gesture === "chakra") {
 
-// Animate both effects
+    const tip = landmarks[8];
+    const pip = landmarks[6];
 
-const time = performance.now() / 1000;
+    const dx = tip.x - pip.x;
+    const dy = tip.y - pip.y;
 
-drawRasengan(
-    palmX,
-    palmY,
-    handSize * 0.9,
-    time
-);
+    const length = Math.hypot(dx, dy) || 1;
 
-drawChakra(
-    fingerX,
-    fingerY,
-    handSize * 0.65,
-    time
-);
+    // Position slightly beyond the fingertip
+    const chakraX =
+        tip.x * canvas.width +
+        (dx / length) * handSize * 0.18;
+
+    const chakraY =
+        tip.y * canvas.height +
+        (dy / length) * handSize * 0.18;
+
+    drawChakra(
+        chakraX,
+        chakraY,
+        handSize * 0.65,
+        time
+    );
+
+}
+
 
 
         }
