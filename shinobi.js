@@ -494,6 +494,9 @@ function renderLoop() {
         );
 
         const detectedHands = results.landmarks || [];
+        if (detectedHands.length === 0) {
+    chakraGestureStartTime = null;
+}
 
         // Draw every detected hand
 
@@ -596,9 +599,7 @@ else {
 
     }
 
-    if (detectedHands.length === 0) {
-    chakraGestureStartTime = null;
-}
+   
 
     animationFrame = requestAnimationFrame(renderLoop);
 
