@@ -274,7 +274,7 @@ function drawChakra(x, y, size, time) {
     // Give the Chakra a horizontal, disc-like perspective
 ctx.scale(1, 0.38);
 
-    const radius = size * 1;
+    const radius = size * 5;
 
     // Golden glow
     const glow = ctx.createRadialGradient(
