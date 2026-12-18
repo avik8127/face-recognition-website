@@ -1,0 +1,159 @@
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    min-height: 100vh;
+    font-family: Arial, sans-serif;
+    background: #080d1c;
+    color: #ffffff;
+}
+
+header {
+    text-align: center;
+    padding: 28px 15px;
+    background: linear-gradient(135deg, #172554, #312e81);
+    border-bottom: 1px solid #334155;
+}
+
+header h1 {
+    font-size: 30px;
+    margin-bottom: 8px;
+}
+
+header p {
+    color: #cbd5e1;
+    font-size: 14px;
+}
+
+main {
+    width: 100%;
+    max-width: 1000px;
+    margin: 35px auto;
+    padding: 0 18px;
+}
+
+.shinobi-camera-section {
+    background: #111827;
+    padding: 22px;
+    border: 1px solid #263449;
+    border-radius: 18px;
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.3);
+}
+
+.shinobi-camera-container {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: #000000;
+    border-radius: 14px;
+    border: 1px solid #475569;
+}
+
+#shinobiVideo {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+}
+
+#shinobiCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+#shinobiMessage {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #cbd5e1;
+    font-size: 16px;
+    background: rgba(0, 0, 0, 0.25);
+    pointer-events: none;
+}
+
+.shinobi-controls {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-top: 22px;
+}
+
+.shinobi-controls button {
+    padding: 12px 24px;
+    border: none;
+    border-radius: 9px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+#shinobiStartButton {
+    background: linear-gradient(135deg, #2563eb, #7c3aed);
+    color: white;
+}
+
+#shinobiStopButton {
+    background: #334155;
+    color: white;
+}
+
+.shinobi-controls button:hover:not(:disabled) {
+    transform: translateY(-2px);
+    filter: brightness(1.15);
+}
+
+.shinobi-controls button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+#shinobiStatus {
+    text-align: center;
+    margin-top: 18px;
+    color: #93c5fd;
+    font-size: 14px;
+}
+
+footer {
+    text-align: center;
+    padding: 25px 12px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+@media (max-width: 600px) {
+    header h1 {
+        font-size: 24px;
+    }
+
+    main {
+        margin: 20px auto;
+        padding: 0 10px;
+    }
+
+    .shinobi-camera-section {
+        padding: 12px;
+    }
+
+    .shinobi-camera-container {
+        aspect-ratio: 4 / 3;
+    }
+
+    .shinobi-controls button {
+        flex: 1;
+        padding: 12px 14px;
+    }
+}
