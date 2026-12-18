@@ -423,7 +423,7 @@ function renderLoop() {
 
         for (const landmarks of detectedHands) {
 
-            drawHandLandmarks(landmarks);
+           
            
 
 const gesture = detectShinobiGesture(landmarks);
