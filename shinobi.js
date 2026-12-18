@@ -33,6 +33,8 @@ let animationFrame = null;
 let lastVideoTime = -1;
 
 let isRunning = false;
+// Tracks when the Chakra formation begins
+let chakraGestureStartTime = null;
 
 // --------------------------------------------------
 // INITIALIZE HAND TRACKER
@@ -267,76 +269,150 @@ function drawRasengan(x, y, size, time) {
 // SUDARSHAN CHAKRA - ABOVE INDEX FINGERTIP
 // --------------------------------------------------
 
-function drawChakra(x, y, size, time) {
+
+function drawCosmicGathering(x, y, size, time, elapsed) {
 
     ctx.save();
     ctx.translate(x, y);
-    // Give the Chakra a horizontal, disc-like perspective
-ctx.scale(1, 0.38);
 
-    const radius = size * 5;
+    const progress = Math.min(elapsed / 3.5, 1);
+    const radius = size * (0.45 + progress * 0.35);
 
-    // Golden glow
-    const glow = ctx.createRadialGradient(
-        0, 0, radius * 0.1,
-        0, 0, radius * 1.5
+    ctx.globalCompositeOperation = "lighter";
+
+    // 1. Cosmic atmosphere
+    const atmosphere = ctx.createRadialGradient(
+        0, 0, radius * 0.05,
+        0, 0, radius * 1.8
     );
 
-    glow.addColorStop(0, "rgba(255,235,120,0.55)");
-    glow.addColorStop(0.6, "rgba(255,150,0,0.2)");
-    glow.addColorStop(1, "rgba(255,100,0,0)");
+    atmosphere.addColorStop(0, "rgba(160,110,255,0.35)");
+    atmosphere.addColorStop(0.35, "rgba(70,90,220,0.22)");
+    atmosphere.addColorStop(0.7, "rgba(30,40,130,0.12)");
+    atmosphere.addColorStop(1, "rgba(0,0,0,0)");
 
-    ctx.fillStyle = glow;
+    ctx.fillStyle = atmosphere;
     ctx.beginPath();
-    ctx.arc(0, 0, radius * 1.5, 0, Math.PI * 2);
+    ctx.arc(0, 0, radius * 1.8, 0, Math.PI * 2);
     ctx.fill();
 
-    // Rotating outer blades
-    ctx.rotate(time * 4);
-
-    for (let i = 0; i < 24; i++) {
-
-        const angle = i * Math.PI * 2 / 24;
+    // 2. Rotating cosmic rings
+    for (let ring = 0; ring < 3; ring++) {
 
         ctx.save();
-        ctx.rotate(angle);
 
-        ctx.fillStyle = "#ffbd36";
-        ctx.strokeStyle = "#fff2a6";
-        ctx.lineWidth = Math.max(1, size * 0.012);
+        ctx.rotate(time * (0.35 + ring * 0.18) + ring * 1.5);
+
+        ctx.scale(1, 0.42 + ring * 0.12);
 
         ctx.beginPath();
-        ctx.moveTo(0, -radius * 0.35);
-        ctx.lineTo(radius * 0.95, 0);
-        ctx.lineTo(0, radius * 0.35);
-        ctx.closePath();
 
-        ctx.fill();
+        ctx.ellipse(
+            0, 0,
+            radius * (0.75 + ring * 0.28),
+            radius * (0.75 + ring * 0.28),
+            0, 0, Math.PI * 2
+        );
+
+        ctx.strokeStyle = [
+            "rgba(130,170,255,0.55)",
+            "rgba(190,130,255,0.45)",
+            "rgba(255,210,130,0.35)"
+        ][ring];
+
+        ctx.lineWidth = Math.max(1, size * 0.012);
         ctx.stroke();
 
         ctx.restore();
     }
 
-    // Inner rings
-    ctx.strokeStyle = "#fff4ad";
-    ctx.lineWidth = Math.max(2, size * 0.045);
+    // 3. Spiral galaxy energy
+    for (let arm = 0; arm < 4; arm++) {
 
-    ctx.beginPath();
-    ctx.arc(0, 0, radius * 0.55, 0, Math.PI * 2);
-    ctx.stroke();
+        ctx.beginPath();
 
-    ctx.beginPath();
-    ctx.arc(0, 0, radius * 0.3, 0, Math.PI * 2);
-    ctx.stroke();
+        for (let i = 0; i <= 80; i++) {
 
-    // Bright centre
-    ctx.fillStyle = "#ffffff";
+            const p = i / 80;
+
+            const angle =
+                p * Math.PI * 4 +
+                time * 0.8 +
+                arm * Math.PI / 2;
+
+            const r = radius * (0.08 + p * 0.85);
+
+            const px = Math.cos(angle) * r;
+            const py = Math.sin(angle) * r * 0.48;
+
+            if (i === 0) {
+                ctx.moveTo(px, py);
+            } else {
+                ctx.lineTo(px, py);
+            }
+
+        }
+
+        ctx.strokeStyle = "rgba(175,195,255,0.65)";
+        ctx.lineWidth = Math.max(1, size * 0.012);
+        ctx.stroke();
+    }
+
+    // 4. Cosmic stars and particles
+    for (let i = 0; i < 65; i++) {
+
+        const seed = i * 12.9898;
+
+        const angle =
+            time * (0.4 + (i % 5) * 0.12) +
+            seed;
+
+        const orbit =
+            radius * (0.35 + (i % 11) / 14);
+
+        const px = Math.cos(angle) * orbit;
+        const py = Math.sin(angle) * orbit * 0.48;
+
+        const inward = 1 - progress * 0.55;
+
+        const starSize =
+            Math.max(1, size * 0.008) *
+            (0.7 + 0.3 * Math.sin(time * 4 + i));
+
+        ctx.fillStyle =
+            i % 4 === 0
+                ? "rgba(255,225,160,0.95)"
+                : "rgba(190,210,255,0.9)";
+
+        ctx.beginPath();
+
+        ctx.arc(
+            px * inward,
+            py * inward,
+            starSize,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+    }
+
+    // 5. Bright cosmic centre
+    const core = ctx.createRadialGradient(
+        0, 0, 0,
+        0, 0, radius * 0.35
+    );
+
+    core.addColorStop(0, "rgba(255,255,255,0.9)");
+    core.addColorStop(0.25, "rgba(170,190,255,0.6)");
+    core.addColorStop(1, "rgba(100,80,255,0)");
+
+    ctx.fillStyle = core;
     ctx.beginPath();
-    ctx.arc(0, 0, radius * 0.13, 0, Math.PI * 2);
+    ctx.arc(0, 0, radius * 0.35, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
-
 }
 
 
@@ -482,16 +558,25 @@ else if (gesture === "chakra") {
         tip.y * canvas.height +
         (dy / length) * handSize * 0.18;
 
-    drawChakra(
-        chakraX,
-        chakraY,
-        handSize * 0.65,
-        time
-    );
+    if (chakraGestureStartTime === null) {
+    chakraGestureStartTime = time;
+}
+
+const elapsed = time - chakraGestureStartTime;
+
+drawCosmicGathering(
+    chakraX,
+    chakraY,
+    handSize * 0.65,
+    time,
+    elapsed
+);
 
 }
 
-
+else {
+    chakraGestureStartTime = null;
+}
 
         }
 
@@ -510,6 +595,10 @@ else if (gesture === "chakra") {
         }
 
     }
+
+    if (detectedHands.length === 0) {
+    chakraGestureStartTime = null;
+}
 
     animationFrame = requestAnimationFrame(renderLoop);
 
