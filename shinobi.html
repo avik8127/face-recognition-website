@@ -1,0 +1,69 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Shinobi Mode | Face AI</title>
+
+    <link rel="icon" type="image/png" href="./favicon.png">
+    <link rel="stylesheet" href="./shinobi.css">
+</head>
+
+<body>
+
+    <header>
+        <h1>Shinobi Mode</h1>
+        <p>Hand Tracking & Anime Effects</p>
+    </header>
+
+    <main>
+
+        <section class="shinobi-camera-section">
+
+            <div class="shinobi-camera-container">
+
+                <video
+                    id="shinobiVideo"
+                    autoplay
+                    muted
+                    playsinline>
+                </video>
+
+                <canvas id="shinobiCanvas"></canvas>
+
+                <div id="shinobiMessage">
+                    Camera is currently off
+                </div>
+
+            </div>
+
+            <div class="shinobi-controls">
+
+                <button id="shinobiStartButton">
+                    Start Shinobi Mode
+                </button>
+
+                <button id="shinobiStopButton" disabled>
+                    Stop
+                </button>
+
+            </div>
+
+            <p id="shinobiStatus">
+                Ready to start hand tracking.
+            </p>
+
+        </section>
+
+    </main>
+
+    <footer>
+        <p>Shinobi Mode | Browser-Based Processing</p>
+    </footer>
+
+    <script type="module" src="./shinobi.js"></script>
+
+</body>
+</html>
