@@ -187,6 +187,157 @@ function drawHandLandmarks(landmarks) {
 
 }
 
+
+// --------------------------------------------------
+// RASENGAN EFFECT - ABOVE PALM
+// --------------------------------------------------
+
+function drawRasengan(x, y, size, time) {
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    const radius = size * 0.48;
+
+    // Outer blue glow
+    const glow = ctx.createRadialGradient(
+        0, 0, radius * 0.1,
+        0, 0, radius * 1.5
+    );
+
+    glow.addColorStop(0, "rgba(80,220,255,0.65)");
+    glow.addColorStop(0.5, "rgba(0,130,255,0.25)");
+    glow.addColorStop(1, "rgba(0,80,255,0)");
+
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Energy sphere
+    const sphere = ctx.createRadialGradient(
+        -radius * 0.3,
+        -radius * 0.3,
+        radius * 0.05,
+        0, 0, radius
+    );
+
+    sphere.addColorStop(0, "#ffffff");
+    sphere.addColorStop(0.25, "#9beaff");
+    sphere.addColorStop(0.65, "#168cff");
+    sphere.addColorStop(1, "#062b9e");
+
+    ctx.fillStyle = sphere;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating energy streams
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    for (let i = 0; i < 5; i++) {
+
+        const angle = time * 3 + i * Math.PI * 2 / 5;
+
+        ctx.save();
+        ctx.rotate(angle);
+
+        ctx.strokeStyle = "rgba(180,245,255,0.9)";
+        ctx.lineWidth = Math.max(2, size * 0.035);
+
+        ctx.beginPath();
+        ctx.ellipse(
+            0, 0,
+            radius * 0.85,
+            radius * 0.28,
+            0, 0.2, Math.PI * 1.8
+        );
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    ctx.restore();
+    ctx.restore();
+
+}
+
+// --------------------------------------------------
+// SUDARSHAN CHAKRA - ABOVE INDEX FINGERTIP
+// --------------------------------------------------
+
+function drawChakra(x, y, size, time) {
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    const radius = size * 0.5;
+
+    // Golden glow
+    const glow = ctx.createRadialGradient(
+        0, 0, radius * 0.1,
+        0, 0, radius * 1.5
+    );
+
+    glow.addColorStop(0, "rgba(255,235,120,0.55)");
+    glow.addColorStop(0.6, "rgba(255,150,0,0.2)");
+    glow.addColorStop(1, "rgba(255,100,0,0)");
+
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating outer blades
+    ctx.rotate(time * 4);
+
+    for (let i = 0; i < 24; i++) {
+
+        const angle = i * Math.PI * 2 / 24;
+
+        ctx.save();
+        ctx.rotate(angle);
+
+        ctx.fillStyle = "#ffbd36";
+        ctx.strokeStyle = "#fff2a6";
+        ctx.lineWidth = Math.max(1, size * 0.012);
+
+        ctx.beginPath();
+        ctx.moveTo(0, -radius * 0.35);
+        ctx.lineTo(radius * 0.95, 0);
+        ctx.lineTo(0, radius * 0.35);
+        ctx.closePath();
+
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    // Inner rings
+    ctx.strokeStyle = "#fff4ad";
+    ctx.lineWidth = Math.max(2, size * 0.045);
+
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.55, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.3, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Bright centre
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.13, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
+}
+
+
 // --------------------------------------------------
 // CAMERA + HAND TRACKING LOOP
 // --------------------------------------------------
@@ -233,6 +384,52 @@ function renderLoop() {
         for (const landmarks of detectedHands) {
 
             drawHandLandmarks(landmarks);
+           
+// Palm centre - Rasengan position
+
+const palmPoints = [0, 5, 9, 13, 17];
+
+let palmX = 0;
+let palmY = 0;
+
+for (const index of palmPoints) {
+    palmX += landmarks[index].x;
+    palmY += landmarks[index].y;
+}
+
+palmX = (palmX / palmPoints.length) * canvas.width;
+palmY = (palmY / palmPoints.length) * canvas.height;
+
+// Index fingertip - Chakra position
+
+const fingerX = landmarks[8].x * canvas.width;
+const fingerY = landmarks[8].y * canvas.height;
+
+// Estimate hand size using wrist and middle finger base
+
+const handSize = Math.hypot(
+    (landmarks[9].x - landmarks[0].x) * canvas.width,
+    (landmarks[9].y - landmarks[0].y) * canvas.height
+);
+
+// Animate both effects
+
+const time = performance.now() / 1000;
+
+drawRasengan(
+    palmX,
+    palmY,
+    handSize * 0.9,
+    time
+);
+
+drawChakra(
+    fingerX,
+    fingerY,
+    handSize * 0.65,
+    time
+);
+
 
         }
 
