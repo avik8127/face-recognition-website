@@ -1,0 +1,97 @@
+
+/* =================================
+   SELF TRACKING - MAIN DESIGN
+================================= */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #0b1120;
+    color: #ffffff;
+    min-height: 100vh;
+    padding: 25px;
+}
+
+#trackingApp {
+    width: 100%;
+    max-width: 1000px;
+    margin: 40px auto;
+}
+
+#trackingApp > h1 {
+    font-size: 32px;
+    margin-bottom: 10px;
+}
+
+#trackingApp > p {
+    color: #aab5c8;
+    margin-bottom: 30px;
+}
+
+#authSection,
+#dashboardSection {
+    background: #172238;
+    padding: 30px;
+    border-radius: 15px;
+    border: 1px solid #293953;
+    margin-top: 20px;
+}
+
+#authSection h2,
+#dashboardSection h2 {
+    margin-bottom: 15px;
+}
+
+#authSection p {
+    color: #aab5c8;
+    margin-bottom: 25px;
+}
+
+button {
+    padding: 12px 22px;
+    border: none;
+    border-radius: 8px;
+    background: #2563eb;
+    color: white;
+    font-size: 15px;
+    cursor: pointer;
+    margin-right: 10px;
+}
+
+button:hover {
+    background: #1d4ed8;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* Mobile responsive */
+
+@media (max-width: 600px) {
+    body {
+        padding: 15px;
+    }
+
+    #trackingApp {
+        margin-top: 25px;
+    }
+
+    #trackingApp > h1 {
+        font-size: 25px;
+    }
+
+    #authSection,
+    #dashboardSection {
+        padding: 20px;
+    }
+
+    button {
+        margin-bottom: 10px;
+    }
+}
