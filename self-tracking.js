@@ -30,6 +30,81 @@ let trackingStartTime = null;
 let accumulatedTrackingTime = 0;
 let durationTimer = null;
 
+// =====================================
+// INDIVIDUAL USER TRACKING STORAGE
+// =====================================
+
+let currentSessionId = null;
+let currentUserId = null;
+let isTrackingSaved = false;
+
+
+// =====================================
+// CREATE INDIVIDUAL TRACKING SESSION
+// =====================================
+
+async function createTrackingSession() {
+
+    const { data: { user }, error: userError } =
+        await supabaseClient.auth.getUser();
+
+    if (userError || !user) {
+        throw new Error("Please log in again.");
+    }
+
+    currentUserId = user.id;
+
+    const { data, error } = await supabaseClient
+        .from("tracking_sessions")
+        .insert({
+            user_id: currentUserId,
+            started_at: new Date().toISOString(),
+            total_distance_meters: 0,
+            duration_seconds: 0
+        })
+        .select("id")
+        .single();
+
+    if (error) {
+        throw error;
+    }
+
+    currentSessionId = data.id;
+    isTrackingSaved = true;
+
+    return currentSessionId;
+}
+
+
+// =====================================
+// SAVE GPS LOCATION FOR CURRENT USER
+// =====================================
+
+async function saveTrackingPoint(position) {
+
+    if (!currentSessionId || !currentUserId) {
+        console.error("No active tracking session.");
+        return;
+    }
+
+    const { error } = await supabaseClient
+        .from("tracking_points")
+        .insert({
+            session_id: currentSessionId,
+            user_id: currentUserId,
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracy: position.coords.accuracy,
+            recorded_at: new Date(
+                position.timestamp
+            ).toISOString()
+        });
+
+    if (error) {
+        console.error("GPS save failed:", error.message);
+    }
+}
+
 
 // =====================================
 // SELF TRACKING - INITIAL JAVASCRIPT
@@ -83,6 +158,20 @@ function showDashboard() {
                 <p id="locationValue">Not available</p>
             </div>
         </div>
+        
+<div class="tracking-history">
+    <h2>My Tracking History</h2>
+    <button id="exportTracking">
+    Export My Tracking Data
+</button>
+
+
+
+    <div id="trackingHistoryList">
+        <p>Loading your journeys...</p>
+    </div>
+</div>
+
 
         <button id="logoutButton">Logout</button>
     `;
@@ -122,6 +211,10 @@ function showDashboard() {
         });
 
     setTimeout(() => trackingMap.invalidateSize(), 200);
+
+    loadTrackingHistory();
+    document.getElementById("exportTracking")
+    .addEventListener("click", exportTrackingHistory);
 }
 
 
@@ -168,7 +261,7 @@ function updateDistanceDisplay() {
 
 
 // Start GPS tracking
-function startGPSTracking() {
+async function startGPSTracking() {
 
     if (!navigator.geolocation) {
         alert("GPS location is not supported by this browser.");
@@ -176,6 +269,12 @@ function startGPSTracking() {
     }
 
     if (gpsWatchId !== null) return;
+        try {
+        await createTrackingSession();
+    } catch (error) {
+        alert("Could not create tracking session: " + error.message);
+        return;
+    }
 
     document.getElementById("trackingStatus").textContent =
         "Waiting for GPS location...";
@@ -210,6 +309,8 @@ function startGPSTracking() {
 
                     // Ignore inaccurate GPS readings
                     if (accuracy > 50) return;
+                    // Save this GPS location to the user's private session
+                    saveTrackingPoint(position);
 
                     const currentPosition = [latitude, longitude];
 
@@ -319,15 +420,17 @@ function startGPSTracking() {
 
 
 // Stop GPS tracking
-function stopGPSTracking() {
 
+async function stopGPSTracking() {
+
+    // Stop GPS updates
     if (gpsWatchId !== null) {
         navigator.geolocation.clearWatch(gpsWatchId);
         gpsWatchId = null;
     }
 
+    // Calculate final duration
     if (trackingStartTime !== null) {
-
         accumulatedTrackingTime +=
             Date.now() - trackingStartTime;
 
@@ -339,17 +442,43 @@ function stopGPSTracking() {
         durationTimer = null;
     }
 
-    const status = document.getElementById("trackingStatus");
+    const durationSeconds =
+        Math.floor(accumulatedTrackingTime / 1000);
 
-    if (status) {
-        status.textContent = "Tracking Stopped";
+    // Update the user's Supabase session
+    if (currentSessionId) {
+
+        const { error } = await supabaseClient
+            .from("tracking_sessions")
+            .update({
+                ended_at: new Date().toISOString(),
+                total_distance_meters: totalDistanceMeters,
+                duration_seconds: durationSeconds
+            })
+            .eq("id", currentSessionId)
+            .eq("user_id", currentUserId);
+
+        if (error) {
+            console.error("Session update failed:", error.message);
+            alert("Could not save the completed journey.");
+        } else {
+            console.log("Journey saved successfully!");
+        }
     }
 
+    // Update dashboard
+    const status = document.getElementById("trackingStatus");
     const startButton = document.getElementById("startTracking");
     const stopButton = document.getElementById("stopTracking");
 
+    if (status) status.textContent = "Tracking Stopped";
     if (startButton) startButton.disabled = false;
     if (stopButton) stopButton.disabled = true;
+
+    currentSessionId = null;
+    currentUserId = null;
+    lastAcceptedPosition = null;
+    isTrackingSaved = false;
 }
 
 async function showLoginForm() {
@@ -462,3 +591,126 @@ function showWelcome() {
 // Initial button events
 loginButton.addEventListener("click", showLoginForm);
 signupButton.addEventListener("click", showSignupForm);
+
+
+async function loadTrackingHistory() {
+
+    const historyContainer =
+        document.getElementById("trackingHistoryList");
+
+    if (!historyContainer) return;
+
+    const { data: { user }, error: userError } =
+        await supabaseClient.auth.getUser();
+
+    if (userError || !user) {
+        historyContainer.textContent = "Please log in again.";
+        return;
+    }
+
+    const { data, error } = await supabaseClient
+        .from("tracking_sessions")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("started_at", { ascending: false });
+
+    if (error) {
+        historyContainer.textContent =
+            "Unable to load tracking history.";
+        console.error(error);
+        return;
+    }
+
+    if (!data || data.length === 0) {
+        historyContainer.textContent =
+            "No journeys recorded yet.";
+        return;
+    }
+
+    historyContainer.innerHTML = data.map(session => {
+
+        const distance =
+            session.total_distance_meters >= 1000
+            ? (session.total_distance_meters / 1000).toFixed(2) + " km"
+            : session.total_distance_meters.toFixed(1) + " m";
+
+        const duration =
+            Math.floor(session.duration_seconds / 60) + " minutes";
+
+        return `
+            <div class="tracking-card">
+                <h3>${new Date(session.started_at).toLocaleString()}</h3>
+                <p>Distance: ${distance}</p>
+                <p>Duration: ${duration}</p>
+                <p>Status: ${session.ended_at ? "Completed" : "Incomplete"}</p>
+            </div>
+        `;
+
+    }).join("");
+}
+
+
+async function exportTrackingHistory() {
+
+    const { data: { user } } =
+        await supabaseClient.auth.getUser();
+
+    if (!user) {
+        alert("Please log in first.");
+        return;
+    }
+
+    const { data, error } = await supabaseClient
+        .from("tracking_sessions")
+        .select("started_at, ended_at, total_distance_meters, duration_seconds")
+        .eq("user_id", user.id)
+        .order("started_at", { ascending: false });
+
+    if (error) {
+        alert("Unable to export tracking data.");
+        console.error(error);
+        return;
+    }
+
+    if (!data || data.length === 0) {
+        alert("No tracking history available.");
+        return;
+    }
+
+    const rows = [
+        ["Date", "Start Time", "End Time", "Distance (metres)", "Duration (seconds)"]
+    ];
+
+    data.forEach(session => {
+        rows.push([
+            new Date(session.started_at).toLocaleDateString(),
+            new Date(session.started_at).toLocaleTimeString(),
+            session.ended_at
+                ? new Date(session.ended_at).toLocaleTimeString()
+                : "Incomplete",
+            session.total_distance_meters,
+            session.duration_seconds
+        ]);
+    });
+
+    const csvContent = rows.map(row =>
+        row.map(value =>
+            `"${String(value ?? "").replace(/"/g, '""')}"`
+        ).join(",")
+    ).join("\n");
+
+    const blob = new Blob(
+        ["\uFEFF" + csvContent],
+        { type: "text/csv;charset=utf-8;" }
+    );
+
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "my-tracking-history.csv";
+
+    link.click();
+
+    URL.revokeObjectURL(url);
+}
