@@ -201,14 +201,32 @@ function showDashboard() {
         .addEventListener("click", stopGPSTracking);
 
     document.getElementById("logoutButton")
-        .addEventListener("click", async () => {
-            stopGPSTracking();
+    .addEventListener("click", async () => {
+        const logoutButton = document.getElementById("logoutButton");
 
-            await supabaseClient.auth.signOut();
+        logoutButton.disabled = true;
+        logoutButton.textContent = "Saving and logging out...";
+
+        try {
+            await stopGPSTracking();
+
+            const { error } = await supabaseClient.auth.signOut();
+
+            if (error) {
+                throw error;
+            }
 
             dashboardSection.hidden = true;
             showWelcome();
-        });
+
+        } catch (error) {
+            console.error("Logout error:", error);
+            alert("Logout failed: " + error.message);
+
+            logoutButton.disabled = false;
+            logoutButton.textContent = "Logout";
+        }
+    });
 
     setTimeout(() => trackingMap.invalidateSize(), 200);
 
@@ -261,180 +279,200 @@ function updateDistanceDisplay() {
 
 
 // Start GPS tracking
+
 async function startGPSTracking() {
 
     if (!navigator.geolocation) {
-        alert("GPS location is not supported by this browser.");
+        alert("GPS is not supported by this browser.");
         return;
     }
 
-    if (gpsWatchId !== null) return;
-        try {
-        await createTrackingSession();
-    } catch (error) {
-        alert("Could not create tracking session: " + error.message);
+    if (gpsWatchId !== null || currentSessionId !== null) {
         return;
     }
 
-    document.getElementById("trackingStatus").textContent =
-        "Waiting for GPS location...";
+    const status = document.getElementById("trackingStatus");
+    const startButton = document.getElementById("startTracking");
+    const stopButton = document.getElementById("stopTracking");
 
-    navigator.geolocation.getCurrentPosition(
+    startButton.disabled = true;
+    status.textContent = "Checking GPS permission...";
 
-        () => {
+    try {
 
-            trackingStartTime = Date.now();
-
-            document.getElementById("startTracking").disabled = true;
-            document.getElementById("stopTracking").disabled = false;
-
-            document.getElementById("trackingStatus").textContent =
-                "Tracking Active";
-
-            gpsWatchId = navigator.geolocation.watchPosition(
-
-                position => {
-
-                    const latitude = position.coords.latitude;
-                    const longitude = position.coords.longitude;
-                    const accuracy = position.coords.accuracy;
-
-                    document.getElementById("accuracyValue")
-                        .textContent = accuracy.toFixed(1) + " metres";
-
-                    document.getElementById("locationValue")
-                        .textContent =
-                        latitude.toFixed(6) + ", " +
-                        longitude.toFixed(6);
-
-                    // Ignore inaccurate GPS readings
-                    if (accuracy > 50) return;
-                    // Save this GPS location to the user's private session
-                    saveTrackingPoint(position);
-
-                    const currentPosition = [latitude, longitude];
-
-                    if (!userMarker) {
-
-                        userMarker = L.marker(currentPosition)
-                            .addTo(trackingMap)
-                            .bindPopup("Your current location");
-
-                        trackingMap.setView(currentPosition, 18);
-
-                        lastAcceptedPosition = currentPosition;
-                        routeCoordinates.push(currentPosition);
-
-                        routeLine.setLatLngs(routeCoordinates);
-
-                        return;
-                    }
-
-                    userMarker.setLatLng(currentPosition);
-
-                    const distance = calculateDistance(
-                        lastAcceptedPosition[0],
-                        lastAcceptedPosition[1],
-                        latitude,
-                        longitude
-                    );
-
-                    // Ignore tiny GPS fluctuations
-                    if (distance >= 3) {
-
-                        totalDistanceMeters += distance;
-
-                        lastAcceptedPosition = currentPosition;
-
-                        routeCoordinates.push(currentPosition);
-
-                        routeLine.setLatLngs(routeCoordinates);
-
-                        updateDistanceDisplay();
-                    }
-
-                },
-
-                error => {
-
-                    document.getElementById("trackingStatus")
-                        .textContent = "GPS Error";
-
-                    alert("GPS Error: " + error.message);
-
-                },
-
+        // First verify that location permission works
+        const initialPosition = await new Promise((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(
+                resolve,
+                reject,
                 {
                     enableHighAccuracy: true,
                     maximumAge: 0,
-                    timeout: 15000
+                    timeout: 20000
                 }
             );
+        });
 
-            durationTimer = setInterval(() => {
+        // Reset all previous journey data
+        totalDistanceMeters = 0;
+        lastAcceptedPosition = null;
+        routeCoordinates = [];
+        accumulatedTrackingTime = 0;
+        trackingStartTime = null;
 
-                if (!trackingStartTime) return;
-
-                const elapsed =
-                    accumulatedTrackingTime +
-                    (Date.now() - trackingStartTime);
-
-                const seconds = Math.floor(elapsed / 1000);
-
-                const hours = String(
-                    Math.floor(seconds / 3600)
-                ).padStart(2, "0");
-
-                const minutes = String(
-                    Math.floor((seconds % 3600) / 60)
-                ).padStart(2, "0");
-
-                const remainingSeconds = String(
-                    seconds % 60
-                ).padStart(2, "0");
-
-                document.getElementById("durationValue")
-                    .textContent =
-                    `${hours}:${minutes}:${remainingSeconds}`;
-
-            }, 1000);
-
-        },
-
-        error => {
-
-            document.getElementById("trackingStatus")
-                .textContent = "Location permission required";
-
-            alert("Unable to access your location: " + error.message);
-
-        },
-
-        {
-            enableHighAccuracy: true,
-            maximumAge: 0,
-            timeout: 15000
+        if (durationTimer !== null) {
+            clearInterval(durationTimer);
+            durationTimer = null;
         }
-    );
+
+        if (userMarker) {
+            trackingMap.removeLayer(userMarker);
+            userMarker = null;
+        }
+
+        routeLine.setLatLngs([]);
+
+        updateDistanceDisplay();
+
+        document.getElementById("durationValue").textContent = "00:00:00";
+
+        // Create a database session only after GPS permission succeeds
+        await createTrackingSession();
+
+        trackingStartTime = Date.now();
+
+        status.textContent = "Tracking Active";
+        stopButton.disabled = false;
+
+        let isProcessingPosition = false;
+
+        // Process a GPS reading
+        async function processPosition(position) {
+            if (isProcessingPosition) return;
+
+            isProcessingPosition = true;
+
+            try {
+
+            const latitude = position.coords.latitude;
+            const longitude = position.coords.longitude;
+            const accuracy = position.coords.accuracy;
+
+            document.getElementById("accuracyValue").textContent =
+                accuracy.toFixed(1) + " metres";
+
+            document.getElementById("locationValue").textContent =
+                latitude.toFixed(6) + ", " + longitude.toFixed(6);
+
+            if (accuracy > 50) return;
+
+            const currentPosition = [latitude, longitude];
+
+            if (!lastAcceptedPosition) {
+
+                lastAcceptedPosition = currentPosition;
+                routeCoordinates.push(currentPosition);
+
+                userMarker = L.marker(currentPosition)
+                    .addTo(trackingMap)
+                    .bindPopup("Your current location");
+
+                trackingMap.setView(currentPosition, 18);
+                routeLine.setLatLngs(routeCoordinates);
+
+                await saveTrackingPoint(position);
+                return;
+            }
+
+            const distance = calculateDistance(
+                lastAcceptedPosition[0],
+                lastAcceptedPosition[1],
+                latitude,
+                longitude
+            );
+
+            if (distance >= 3) {
+
+                totalDistanceMeters += distance;
+
+                lastAcceptedPosition = currentPosition;
+                routeCoordinates.push(currentPosition);
+
+                userMarker.setLatLng(currentPosition);
+                routeLine.setLatLngs(routeCoordinates);
+
+                updateDistanceDisplay();
+
+                await saveTrackingPoint(position);
+            } else {
+                userMarker.setLatLng(currentPosition);
+            }
+        }
+
+        // Process the first GPS reading
+        await processPosition(initialPosition);
+
+        // Start continuous GPS updates
+        gpsWatchId = navigator.geolocation.watchPosition(
+            processPosition,
+            error => {
+                status.textContent = "GPS signal interrupted";
+                console.error("GPS error:", error.message);
+            },
+            {
+                enableHighAccuracy: true,
+                maximumAge: 0,
+                timeout: 20000
+            }
+        );
+
+        // Update duration
+        durationTimer = setInterval(() => {
+
+            if (!trackingStartTime) return;
+
+            const seconds = Math.floor(
+                (Date.now() - trackingStartTime) / 1000
+            );
+
+            const hours = String(
+                Math.floor(seconds / 3600)
+            ).padStart(2, "0");
+
+            const minutes = String(
+                Math.floor((seconds % 3600) / 60)
+            ).padStart(2, "0");
+
+            const remaining = String(seconds % 60).padStart(2, "0");
+
+            document.getElementById("durationValue").textContent =
+                `${hours}:${minutes}:${remaining}`;
+
+        }, 1000);
+
+        } finally {
+        isProcessingPosition = false;
+    }
+} catch (error) {
+
+        startButton.disabled = false;
+        stopButton.disabled = true;
+
+        status.textContent = "Tracking Not Started";
+
+        alert("Unable to start tracking: " + error.message);
+
+        console.error(error);
+    }
 }
 
 
 // Stop GPS tracking
 
 async function stopGPSTracking() {
-
-    // Stop GPS updates
     if (gpsWatchId !== null) {
         navigator.geolocation.clearWatch(gpsWatchId);
         gpsWatchId = null;
-    }
-
-    // Calculate final duration
-    if (trackingStartTime !== null) {
-        accumulatedTrackingTime +=
-            Date.now() - trackingStartTime;
-
-        trackingStartTime = null;
     }
 
     if (durationTimer !== null) {
@@ -442,45 +480,59 @@ async function stopGPSTracking() {
         durationTimer = null;
     }
 
-    const durationSeconds =
-        Math.floor(accumulatedTrackingTime / 1000);
-
-    // Update the user's Supabase session
-    if (currentSessionId) {
-
-        const { error } = await supabaseClient
-            .from("tracking_sessions")
-            .update({
-                ended_at: new Date().toISOString(),
-                total_distance_meters: totalDistanceMeters,
-                duration_seconds: durationSeconds
-            })
-            .eq("id", currentSessionId)
-            .eq("user_id", currentUserId);
-
-        if (error) {
-            console.error("Session update failed:", error.message);
-            alert("Could not save the completed journey.");
-        } else {
-            console.log("Journey saved successfully!");
-        }
+    if (!currentSessionId) {
+        return;
     }
 
-    // Update dashboard
+    const sessionId = currentSessionId;
+    const distance = totalDistanceMeters;
+    const duration = trackingStartTime
+    ? Math.floor((Date.now() - trackingStartTime) / 1000)
+    : Math.floor(accumulatedTrackingTime / 1000);
+
+trackingStartTime = null;
+accumulatedTrackingTime = duration * 1000;
+
     const status = document.getElementById("trackingStatus");
     const startButton = document.getElementById("startTracking");
     const stopButton = document.getElementById("stopTracking");
 
-    if (status) status.textContent = "Tracking Stopped";
-    if (startButton) startButton.disabled = false;
-    if (stopButton) stopButton.disabled = true;
+    if (status) status.textContent = "Saving your journey...";
 
-    currentSessionId = null;
-    currentUserId = null;
-    lastAcceptedPosition = null;
-    isTrackingSaved = false;
+    try {
+        const { error } = await supabaseClient
+            .from("tracking_sessions")
+            .update({
+                ended_at: new Date().toISOString(),
+                total_distance_meters: distance,
+                duration_seconds: duration
+            })
+            .eq("id", sessionId)
+            .eq("user_id", currentUserId);
+
+        if (error) throw error;
+
+        currentSessionId = null;
+        currentUserId = null;
+        trackingStartTime = null;
+        accumulatedTrackingTime = 0;
+
+        if (status) status.textContent = "Journey saved successfully.";
+        if (startButton) startButton.disabled = false;
+        if (stopButton) stopButton.disabled = true;
+
+        await loadTrackingHistory();
+
+    } catch (error) {
+        console.error("Error saving tracking session:", error);
+
+        if (status) {
+            status.textContent = "Could not save journey. Please try again.";
+        }
+
+        alert("Your journey could not be saved: " + error.message);
+    }
 }
-
 async function showLoginForm() {
     authSection.innerHTML = `
         <h2>Login</h2>
