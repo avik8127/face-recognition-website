@@ -281,15 +281,12 @@ function updateDistanceDisplay() {
 // Start GPS tracking
 
 async function startGPSTracking() {
-
     if (!navigator.geolocation) {
         alert("GPS is not supported by this browser.");
         return;
     }
 
-    if (gpsWatchId !== null || currentSessionId !== null) {
-        return;
-    }
+    if (gpsWatchId !== null || currentSessionId !== null) return;
 
     const status = document.getElementById("trackingStatus");
     const startButton = document.getElementById("startTracking");
@@ -299,8 +296,6 @@ async function startGPSTracking() {
     status.textContent = "Checking GPS permission...";
 
     try {
-
-        // First verify that location permission works
         const initialPosition = await new Promise((resolve, reject) => {
             navigator.geolocation.getCurrentPosition(
                 resolve,
@@ -313,7 +308,6 @@ async function startGPSTracking() {
             );
         });
 
-        // Reset all previous journey data
         totalDistanceMeters = 0;
         lastAcceptedPosition = null;
         routeCoordinates = [];
@@ -331,88 +325,81 @@ async function startGPSTracking() {
         }
 
         routeLine.setLatLngs([]);
-
         updateDistanceDisplay();
 
         document.getElementById("durationValue").textContent = "00:00:00";
 
-        // Create a database session only after GPS permission succeeds
         await createTrackingSession();
 
         trackingStartTime = Date.now();
-
         status.textContent = "Tracking Active";
         stopButton.disabled = false;
 
         let isProcessingPosition = false;
 
-        // Process a GPS reading
         async function processPosition(position) {
             if (isProcessingPosition) return;
 
             isProcessingPosition = true;
 
             try {
+                const latitude = position.coords.latitude;
+                const longitude = position.coords.longitude;
+                const accuracy = position.coords.accuracy;
 
-            const latitude = position.coords.latitude;
-            const longitude = position.coords.longitude;
-            const accuracy = position.coords.accuracy;
+                document.getElementById("accuracyValue").textContent =
+                    accuracy.toFixed(1) + " metres";
 
-            document.getElementById("accuracyValue").textContent =
-                accuracy.toFixed(1) + " metres";
+                document.getElementById("locationValue").textContent =
+                    latitude.toFixed(6) + ", " + longitude.toFixed(6);
 
-            document.getElementById("locationValue").textContent =
-                latitude.toFixed(6) + ", " + longitude.toFixed(6);
+                if (accuracy > 50) return;
 
-            if (accuracy > 50) return;
+                const currentPosition = [latitude, longitude];
 
-            const currentPosition = [latitude, longitude];
+                if (!lastAcceptedPosition) {
+                    lastAcceptedPosition = currentPosition;
+                    routeCoordinates.push(currentPosition);
 
-            if (!lastAcceptedPosition) {
+                    userMarker = L.marker(currentPosition)
+                        .addTo(trackingMap)
+                        .bindPopup("Your current location");
 
-                lastAcceptedPosition = currentPosition;
-                routeCoordinates.push(currentPosition);
+                    trackingMap.setView(currentPosition, 18);
+                    routeLine.setLatLngs(routeCoordinates);
 
-                userMarker = L.marker(currentPosition)
-                    .addTo(trackingMap)
-                    .bindPopup("Your current location");
+                    await saveTrackingPoint(position);
+                    return;
+                }
 
-                trackingMap.setView(currentPosition, 18);
-                routeLine.setLatLngs(routeCoordinates);
+                const distance = calculateDistance(
+                    lastAcceptedPosition[0],
+                    lastAcceptedPosition[1],
+                    latitude,
+                    longitude
+                );
 
-                await saveTrackingPoint(position);
-                return;
-            }
+                if (distance >= 3) {
+                    totalDistanceMeters += distance;
+                    lastAcceptedPosition = currentPosition;
+                    routeCoordinates.push(currentPosition);
 
-            const distance = calculateDistance(
-                lastAcceptedPosition[0],
-                lastAcceptedPosition[1],
-                latitude,
-                longitude
-            );
+                    userMarker.setLatLng(currentPosition);
+                    routeLine.setLatLngs(routeCoordinates);
 
-            if (distance >= 3) {
+                    updateDistanceDisplay();
+                    await saveTrackingPoint(position);
+                } else {
+                    userMarker.setLatLng(currentPosition);
+                }
 
-                totalDistanceMeters += distance;
-
-                lastAcceptedPosition = currentPosition;
-                routeCoordinates.push(currentPosition);
-
-                userMarker.setLatLng(currentPosition);
-                routeLine.setLatLngs(routeCoordinates);
-
-                updateDistanceDisplay();
-
-                await saveTrackingPoint(position);
-            } else {
-                userMarker.setLatLng(currentPosition);
+            } finally {
+                isProcessingPosition = false;
             }
         }
 
-        // Process the first GPS reading
         await processPosition(initialPosition);
 
-        // Start continuous GPS updates
         gpsWatchId = navigator.geolocation.watchPosition(
             processPosition,
             error => {
@@ -426,46 +413,30 @@ async function startGPSTracking() {
             }
         );
 
-        // Update duration
         durationTimer = setInterval(() => {
-
             if (!trackingStartTime) return;
 
             const seconds = Math.floor(
                 (Date.now() - trackingStartTime) / 1000
             );
 
-            const hours = String(
-                Math.floor(seconds / 3600)
-            ).padStart(2, "0");
-
-            const minutes = String(
-                Math.floor((seconds % 3600) / 60)
-            ).padStart(2, "0");
-
+            const hours = String(Math.floor(seconds / 3600)).padStart(2, "0");
+            const minutes = String(Math.floor((seconds % 3600) / 60)).padStart(2, "0");
             const remaining = String(seconds % 60).padStart(2, "0");
 
             document.getElementById("durationValue").textContent =
                 `${hours}:${minutes}:${remaining}`;
-
         }, 1000);
 
-        } finally {
-        isProcessingPosition = false;
-    }
-} catch (error) {
-
+    } catch (error) {
         startButton.disabled = false;
         stopButton.disabled = true;
-
         status.textContent = "Tracking Not Started";
 
         alert("Unable to start tracking: " + error.message);
-
         console.error(error);
     }
 }
-
 
 // Stop GPS tracking
 
