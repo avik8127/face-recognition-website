@@ -1,5 +1,18 @@
 
 // =====================================
+// SUPABASE CONNECTION
+// =====================================
+
+const SUPABASE_URL = "https://khenfslgffjazkvffjzw.supabase.co";
+
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtoZW5mc2xnZmZqYXprdmZmanp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNzM4MzksImV4cCI6MjExMjg0OTgzOX0.rRcwAJnYl1Ysr5ryzUh5rKHam45RVR77GsY0285DnPI";
+
+const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_ANON_KEY
+);
+
+// =====================================
 // SELF TRACKING - INITIAL JAVASCRIPT
 // =====================================
 
@@ -9,30 +22,38 @@ const dashboardSection = document.getElementById("dashboardSection");
 const loginButton = document.getElementById("showLogin");
 const signupButton = document.getElementById("showSignup");
 
-// Login form
-function showLoginForm() {
+
+function showDashboard() {
+    authSection.hidden = true;
+    dashboardSection.hidden = false;
+
+    dashboardSection.innerHTML = `
+        <h2>Welcome to Self-Tracking!</h2>
+        <p>You are successfully logged in.</p>
+        <button id="logoutButton">Logout</button>
+    `;
+
+    document.getElementById("logoutButton")
+        .addEventListener("click", async () => {
+            await supabaseClient.auth.signOut();
+            showWelcome();
+            dashboardSection.hidden = true;
+        });
+}
+
+async function showLoginForm() {
     authSection.innerHTML = `
         <h2>Login</h2>
-
         <form id="loginForm">
-            <input
-                type="email"
-                id="loginEmail"
-                placeholder="Email address"
-                required
-            >
+            <input type="email" id="loginEmail"
+                placeholder="Email address" required>
 
-            <input
-                type="password"
-                id="loginPassword"
-                placeholder="Password"
-                required
-            >
+            <input type="password" id="loginPassword"
+                placeholder="Password" required>
 
             <button type="submit">Login</button>
             <button type="button" id="backButton">Back</button>
         </form>
-
         <p id="authMessage"></p>
     `;
 
@@ -40,38 +61,42 @@ function showLoginForm() {
         .addEventListener("click", showWelcome);
 
     document.getElementById("loginForm")
-        .addEventListener("submit", function(event) {
+        .addEventListener("submit", async (event) => {
             event.preventDefault();
-            document.getElementById("authMessage").textContent =
-                "Authentication will be connected in the next step.";
+
+            const email = document.getElementById("loginEmail").value;
+            const password = document.getElementById("loginPassword").value;
+
+            const { data, error } =
+                await supabaseClient.auth.signInWithPassword({
+                    email,
+                    password
+                });
+
+            if (error) {
+                document.getElementById("authMessage").textContent =
+                    error.message;
+                return;
+            }
+
+            showDashboard();
         });
 }
 
-// Signup form
-function showSignupForm() {
+async function showSignupForm() {
     authSection.innerHTML = `
         <h2>Create Account</h2>
-
         <form id="signupForm">
-            <input
-                type="email"
-                id="signupEmail"
-                placeholder="Email address"
-                required
-            >
+            <input type="email" id="signupEmail"
+                placeholder="Email address" required>
 
-            <input
-                type="password"
-                id="signupPassword"
+            <input type="password" id="signupPassword"
                 placeholder="Create password"
-                minlength="8"
-                required
-            >
+                minlength="8" required>
 
             <button type="submit">Create Account</button>
             <button type="button" id="backButton">Back</button>
         </form>
-
         <p id="authMessage"></p>
     `;
 
@@ -79,10 +104,30 @@ function showSignupForm() {
         .addEventListener("click", showWelcome);
 
     document.getElementById("signupForm")
-        .addEventListener("submit", function(event) {
+        .addEventListener("submit", async (event) => {
             event.preventDefault();
+
+            const email = document.getElementById("signupEmail").value;
+            const password = document.getElementById("signupPassword").value;
+
+            const { data, error } =
+                await supabaseClient.auth.signUp({
+                    email,
+                    password
+                });
+
+            if (error) {
+                document.getElementById("authMessage").textContent =
+                    error.message;
+                return;
+            }
+
             document.getElementById("authMessage").textContent =
-                "Account registration will be connected in the next step.";
+                "Registration successful! Check your email for confirmation.";
+
+            if (data.session) {
+                showDashboard();
+            }
         });
 }
 
