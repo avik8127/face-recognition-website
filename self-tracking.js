@@ -23,21 +23,55 @@ const loginButton = document.getElementById("showLogin");
 const signupButton = document.getElementById("showSignup");
 
 
+
 function showDashboard() {
     authSection.hidden = true;
     dashboardSection.hidden = false;
 
     dashboardSection.innerHTML = `
-        <h2>Welcome to Self-Tracking!</h2>
-        <p>You are successfully logged in.</p>
+        <h2>Personal Tracking Dashboard</h2>
+
+        <div class="tracking-status">
+            <span id="trackingStatus">Not Tracking</span>
+        </div>
+
+        <div class="tracking-controls">
+            <button id="startTracking">Start Tracking</button>
+            <button id="stopTracking" disabled>Stop Tracking</button>
+        </div>
+
+        <div id="trackingMap"></div>
+
+        <div class="tracking-information">
+            <div class="tracking-card">
+                <h3>Distance Travelled</h3>
+                <p id="distanceValue">0 metres</p>
+            </div>
+
+            <div class="tracking-card">
+                <h3>Tracking Duration</h3>
+                <p id="durationValue">00:00:00</p>
+            </div>
+
+            <div class="tracking-card">
+                <h3>GPS Accuracy</h3>
+                <p id="accuracyValue">Not available</p>
+            </div>
+
+            <div class="tracking-card">
+                <h3>Current Location</h3>
+                <p id="locationValue">Not available</p>
+            </div>
+        </div>
+
         <button id="logoutButton">Logout</button>
     `;
 
     document.getElementById("logoutButton")
         .addEventListener("click", async () => {
             await supabaseClient.auth.signOut();
-            showWelcome();
             dashboardSection.hidden = true;
+            showWelcome();
         });
 }
 
