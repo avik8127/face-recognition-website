@@ -648,36 +648,145 @@ async function showSavedRoute(sessionId) {
         return;
     }
 
-    const { data, error } = await supabaseClient
+    const { data: points, error } = await supabaseClient
         .from("tracking_points")
         .select("latitude, longitude")
         .eq("session_id", sessionId)
         .eq("user_id", user.id)
         .order("recorded_at", { ascending: true });
 
-    if (error) {
-        console.error("Error loading saved route:", error);
-        alert("Could not load this journey's route.");
+    if (error || !points || points.length === 0) {
+        alert("Could not load this journey's GPS points.");
         return;
     }
 
-    if (!data || data.length === 0) {
-        alert("No GPS route points found for this journey.");
+    const { data: session, error: sessionError } =
+        await supabaseClient
+            .from("tracking_sessions")
+            .select("start_point_name, end_point_name, total_distance_meters")
+            .eq("id", sessionId)
+            .eq("user_id", user.id)
+            .single();
+
+    if (sessionError) {
+        alert("Could not load the journey details.");
         return;
     }
 
-    const coordinates = data.map(point => [
+    const coordinates = points.map(point => [
         point.latitude,
         point.longitude
     ]);
 
     routeLine.setLatLngs(coordinates);
 
-    trackingMap.fitBounds(routeLine.getBounds(), {
-        padding: [20, 20]
-    });
+    // Remove previous start and end markers
+    if (window.startPointMarker) {
+        trackingMap.removeLayer(window.startPointMarker);
+    }
+
+    if (window.endPointMarker) {
+        trackingMap.removeLayer(window.endPointMarker);
+    }
+
+    // Create editable marker
+    async function createEditableMarker(position, type, savedName) {
+        const isStart = type === "start";
+        const defaultName = isStart ? "Starting Point" : "Ending Point";
+
+        const marker = L.marker(position).addTo(trackingMap);
+
+        marker.bindTooltip(
+            escapeHTML(savedName || defaultName),
+            { permanent: true, direction: "top" }
+        );
+
+        marker.on("click", async () => {
+            const newName = window.prompt(
+                "Enter a name for this location:",
+                savedName || defaultName
+            );
+
+            if (newName === null) return;
+
+            const cleanName = newName.trim() || null;
+
+            const column = isStart
+                ? "start_point_name"
+                : "end_point_name";
+
+            const { error } = await supabaseClient
+                .from("tracking_sessions")
+                .update({ [column]: cleanName })
+                .eq("id", sessionId)
+                .eq("user_id", user.id);
+
+            if (error) {
+                console.error(error);
+                alert("Could not save the marker name.");
+                return;
+            }
+
+            savedName = cleanName;
+
+            marker.setTooltipContent(
+                escapeHTML(savedName || defaultName)
+            );
+        });
+
+        return marker;
+    }
+
+    const firstPoint = coordinates[0];
+    const lastPoint = coordinates[coordinates.length - 1];
+
+    window.startPointMarker = await createEditableMarker(
+        firstPoint,
+        "start",
+        session.start_point_name
+    );
+
+    window.endPointMarker = await createEditableMarker(
+        lastPoint,
+        "end",
+        session.end_point_name
+    );
+
+    // Remove the previous distance label
+if (window.distanceLabelMarker) {
+    trackingMap.removeLayer(window.distanceLabelMarker);
 }
 
+// Format the saved journey distance
+const distanceText =
+    session.total_distance_meters >= 1000
+    ? (session.total_distance_meters / 1000).toFixed(2) + " km"
+    : session.total_distance_meters.toFixed(1) + " m";
+
+// Place the distance label near the middle of the route
+const middlePoint = coordinates[
+    Math.floor(coordinates.length / 2)
+];
+
+window.distanceLabelMarker = L.circleMarker(middlePoint, {
+    radius: 3,
+    opacity: 0,
+    fillOpacity: 0
+}).addTo(trackingMap);
+
+window.distanceLabelMarker.bindTooltip(
+    "Total Distance: " + distanceText,
+    {
+        permanent: true,
+        direction: "top",
+        className: "distance-label"
+    }
+);
+
+    trackingMap.fitBounds(routeLine.getBounds(), {
+        padding: [40, 40]
+    });
+}
 // Edit the name of a saved journey
 async function editJourneyName(sessionId, currentName) {
     const enteredName = window.prompt(
