@@ -276,7 +276,16 @@ function updateDistanceDisplay() {
             (totalDistanceMeters / 1000).toFixed(3) + " km";
     }
 }
-
+// Escape user-entered text before displaying it
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[character]);
+}
 
 // Start GPS tracking
 
@@ -451,18 +460,16 @@ async function stopGPSTracking() {
         durationTimer = null;
     }
 
-    if (!currentSessionId) {
-        return;
-    }
+    if (!currentSessionId) return;
 
     const sessionId = currentSessionId;
+    const userId = currentUserId;
     const distance = totalDistanceMeters;
     const duration = trackingStartTime
-    ? Math.floor((Date.now() - trackingStartTime) / 1000)
-    : Math.floor(accumulatedTrackingTime / 1000);
+        ? Math.floor((Date.now() - trackingStartTime) / 1000)
+        : Math.floor(accumulatedTrackingTime / 1000);
 
-trackingStartTime = null;
-accumulatedTrackingTime = duration * 1000;
+    trackingStartTime = null;
 
     const status = document.getElementById("trackingStatus");
     const startButton = document.getElementById("startTracking");
@@ -470,16 +477,26 @@ accumulatedTrackingTime = duration * 1000;
 
     if (status) status.textContent = "Saving your journey...";
 
+    const enteredName = window.prompt(
+        "Give this journey a name (optional):",
+        ""
+    );
+
+    const journeyName = enteredName === null
+        ? null
+        : (enteredName.trim() || null);
+
     try {
         const { error } = await supabaseClient
             .from("tracking_sessions")
             .update({
                 ended_at: new Date().toISOString(),
                 total_distance_meters: distance,
-                duration_seconds: duration
+                duration_seconds: duration,
+                journey_name: journeyName
             })
             .eq("id", sessionId)
-            .eq("user_id", currentUserId);
+            .eq("user_id", userId);
 
         if (error) throw error;
 
@@ -492,16 +509,17 @@ accumulatedTrackingTime = duration * 1000;
         if (startButton) startButton.disabled = false;
         if (stopButton) stopButton.disabled = true;
 
+        if (routeCoordinates.length > 1 && trackingMap) {
+            trackingMap.fitBounds(routeLine.getBounds(), {
+                padding: [20, 20]
+            });
+        }
+
         await loadTrackingHistory();
 
     } catch (error) {
-        console.error("Error saving tracking session:", error);
-
-        if (status) {
-            status.textContent = "Could not save journey. Please try again.";
-        }
-
-        alert("Your journey could not be saved: " + error.message);
+        console.error("Error saving journey:", error);
+        if (status) status.textContent = "Could not save journey.";
     }
 }
 async function showLoginForm() {
@@ -615,9 +633,86 @@ function showWelcome() {
 loginButton.addEventListener("click", showLoginForm);
 signupButton.addEventListener("click", showSignupForm);
 
+// Display the saved GPS route of a selected journey
+async function showSavedRoute(sessionId) {
+    if (!trackingMap || !routeLine) {
+        alert("The map is not available.");
+        return;
+    }
+
+    const { data: { user }, error: userError } =
+        await supabaseClient.auth.getUser();
+
+    if (userError || !user) {
+        alert("Please log in again.");
+        return;
+    }
+
+    const { data, error } = await supabaseClient
+        .from("tracking_points")
+        .select("latitude, longitude")
+        .eq("session_id", sessionId)
+        .eq("user_id", user.id)
+        .order("recorded_at", { ascending: true });
+
+    if (error) {
+        console.error("Error loading saved route:", error);
+        alert("Could not load this journey's route.");
+        return;
+    }
+
+    if (!data || data.length === 0) {
+        alert("No GPS route points found for this journey.");
+        return;
+    }
+
+    const coordinates = data.map(point => [
+        point.latitude,
+        point.longitude
+    ]);
+
+    routeLine.setLatLngs(coordinates);
+
+    trackingMap.fitBounds(routeLine.getBounds(), {
+        padding: [20, 20]
+    });
+}
+
+// Edit the name of a saved journey
+async function editJourneyName(sessionId, currentName) {
+    const enteredName = window.prompt(
+        "Enter a new journey name (leave blank to remove it):",
+        currentName || ""
+    );
+
+    if (enteredName === null) return;
+
+    const journeyName = enteredName.trim() || null;
+
+    const { data: { user }, error: userError } =
+        await supabaseClient.auth.getUser();
+
+    if (userError || !user) {
+        alert("Please log in again.");
+        return;
+    }
+
+    const { error } = await supabaseClient
+        .from("tracking_sessions")
+        .update({ journey_name: journeyName })
+        .eq("id", sessionId)
+        .eq("user_id", user.id);
+
+    if (error) {
+        console.error("Error updating journey name:", error);
+        alert("Could not update the journey name.");
+        return;
+    }
+
+    await loadTrackingHistory();
+}
 
 async function loadTrackingHistory() {
-
     const historyContainer =
         document.getElementById("trackingHistoryList");
 
@@ -651,7 +746,6 @@ async function loadTrackingHistory() {
     }
 
     historyContainer.innerHTML = data.map(session => {
-
         const distance =
             session.total_distance_meters >= 1000
             ? (session.total_distance_meters / 1000).toFixed(2) + " km"
@@ -660,21 +754,54 @@ async function loadTrackingHistory() {
         const duration =
             Math.floor(session.duration_seconds / 60) + " minutes";
 
+        const journeyName = escapeHTML(
+            session.journey_name || "Unnamed Journey"
+        );
+
+        const sessionId = escapeHTML(session.id);
+
         return `
             <div class="tracking-card">
-                <h3>${new Date(session.started_at).toLocaleString()}</h3>
+                <h3>${journeyName}</h3>
+
+                <p>${new Date(session.started_at).toLocaleString()}</p>
                 <p>Distance: ${distance}</p>
                 <p>Duration: ${duration}</p>
                 <p>Status: ${session.ended_at ? "Completed" : "Incomplete"}</p>
+
+                <button class="view-route-btn"
+                    data-session-id="${sessionId}">
+                    View Route
+                </button>
+
+                <button class="edit-name-btn"
+                    data-session-id="${sessionId}"
+                    data-current-name="${escapeHTML(session.journey_name || "")}">
+                    Edit Name
+                </button>
             </div>
         `;
-
     }).join("");
+
+    historyContainer.querySelectorAll(".view-route-btn")
+        .forEach(button => {
+            button.addEventListener("click", () => {
+                showSavedRoute(button.dataset.sessionId);
+            });
+        });
+
+    historyContainer.querySelectorAll(".edit-name-btn")
+        .forEach(button => {
+            button.addEventListener("click", () => {
+                editJourneyName(
+                    button.dataset.sessionId,
+                    button.dataset.currentName
+                );
+            });
+        });
 }
 
-
 async function exportTrackingHistory() {
-
     const { data: { user } } =
         await supabaseClient.auth.getUser();
 
@@ -685,7 +812,7 @@ async function exportTrackingHistory() {
 
     const { data, error } = await supabaseClient
         .from("tracking_sessions")
-        .select("started_at, ended_at, total_distance_meters, duration_seconds")
+        .select("journey_name, started_at, ended_at, total_distance_meters, duration_seconds")
         .eq("user_id", user.id)
         .order("started_at", { ascending: false });
 
@@ -701,11 +828,13 @@ async function exportTrackingHistory() {
     }
 
     const rows = [
-        ["Date", "Start Time", "End Time", "Distance (metres)", "Duration (seconds)"]
+        ["Journey Name", "Date", "Start Time", "End Time",
+         "Distance (metres)", "Duration (seconds)"]
     ];
 
     data.forEach(session => {
         rows.push([
+            session.journey_name || "Unnamed Journey",
             new Date(session.started_at).toLocaleDateString(),
             new Date(session.started_at).toLocaleTimeString(),
             session.ended_at
@@ -732,7 +861,6 @@ async function exportTrackingHistory() {
     const link = document.createElement("a");
     link.href = url;
     link.download = "my-tracking-history.csv";
-
     link.click();
 
     URL.revokeObjectURL(url);
