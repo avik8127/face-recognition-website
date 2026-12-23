@@ -694,7 +694,23 @@ async function showSavedRoute(sessionId) {
         const isStart = type === "start";
         const defaultName = isStart ? "Starting Point" : "Ending Point";
 
-        const marker = L.marker(position).addTo(trackingMap);
+        const marker = L.marker(position, {
+    icon: L.divIcon({
+        className: "custom-route-marker",
+        html: `
+            <div style="
+                background-color: ${isStart ? '#16a34a' : '#dc2626'};
+                width: 18px;
+                height: 18px;
+                border: 3px solid white;
+                border-radius: 50%;
+                box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+            "></div>
+        `,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12]
+    })
+}).addTo(trackingMap);
 
         marker.bindTooltip(
             escapeHTML(savedName || defaultName),
