@@ -137,6 +137,44 @@ function showDashboard() {
         </div>
 
         <div id="trackingMap"></div>
+        <!-- ROUTE PLANNER -->
+<div class="route-planner">
+
+    <h2>Plan Your Journey</h2>
+
+    <label for="routeStart">Starting Point</label>
+    <input
+        type="text"
+        id="routeStart"
+        placeholder="Enter starting point or use current location"
+    >
+
+    <label for="routeDestination">Destination</label>
+    <input
+        type="text"
+        id="routeDestination"
+        placeholder="Where do you want to go?"
+    >
+
+    <label for="travelMode">Travel Mode</label>
+    <select id="travelMode">
+        <option value="driving">Driving</option>
+        <option value="cycling">Cycling</option>
+        <option value="walking">Walking</option>
+    </select>
+
+    <button id="planRoute">
+        Find Route
+    </button>
+
+    <p id="routeMessage"></p>
+
+    <div id="routeInformation" hidden>
+        <p id="plannedDistance"></p>
+        <p id="plannedDuration"></p>
+    </div>
+
+</div>
 
         <div class="tracking-information">
             <div class="tracking-card">
