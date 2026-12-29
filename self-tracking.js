@@ -166,13 +166,19 @@ function showDashboard() {
     <button id="planRoute">
         Find Route
     </button>
+    <button id="clearRoute" type="button">
+    Clear Route
+</button>
 
     <p id="routeMessage"></p>
 
     <div id="routeInformation" hidden>
         <p id="plannedDistance"></p>
         <p id="plannedDuration"></p>
+        <h3>Navigation Instructions</h3>
+    <ol id="routeInstructions"></ol>
     </div>
+    <div id="routeAlternatives"></div>
 
 </div>
 
@@ -285,6 +291,47 @@ function showDashboard() {
     loadTrackingHistory();
     document.getElementById("exportTracking")
     .addEventListener("click", exportTrackingHistory);
+    document.getElementById("planRoute")
+    .addEventListener("click", planJourneyRoute);
+    
+document.getElementById("clearRoute")
+    .addEventListener("click", () => {
+
+        alternativeRouteLayers.forEach(layer => {
+            trackingMap.removeLayer(layer);
+        });
+
+        alternativeRouteLayers = [];
+        selectedRouteIndex = 0;
+
+        if (plannedRouteLine) {
+            trackingMap.removeLayer(plannedRouteLine);
+            plannedRouteLine = null;
+        }
+
+        document.getElementById("routeAlternatives").innerHTML = "";
+
+        document.getElementById("routeInformation").hidden = true;
+
+        document.getElementById("routeMessage").textContent =
+            "Planned routes cleared.";
+    });
+
+
+        if (plannedRouteLine) {
+            trackingMap.removeLayer(plannedRouteLine);
+            plannedRouteLine = null;
+        }
+
+        document.getElementById("routeInformation").hidden = true;
+        document.getElementById("routeMessage").textContent =
+            "Planned route cleared.";
+    document.getElementById("routeInstructions").innerHTML = "";
+
+document.getElementById("plannedDistance").textContent = "";
+
+document.getElementById("plannedDuration").textContent = "";
+    });
 }
 
 
@@ -387,6 +434,20 @@ async function startGPSTracking() {
 
         routeLine.setLatLngs([]);
         updateDistanceDisplay();
+        // Clear the previous planned route
+if (plannedRouteLine) {
+    trackingMap.removeLayer(plannedRouteLine);
+    plannedRouteLine = null;
+}
+
+        alternativeRouteLayers.forEach(layer => {
+    trackingMap.removeLayer(layer);
+});
+
+alternativeRouteLayers = [];
+selectedRouteIndex = 0;
+
+document.getElementById("routeAlternatives").innerHTML = "";
 
         document.getElementById("durationValue").textContent = "00:00:00";
 
@@ -1177,4 +1238,227 @@ function createDirectionMarker(position) {
     return L.marker(position, {
         icon: arrowIcon
     }).addTo(trackingMap);
+}
+
+let plannedRouteLine = null;
+
+async function searchRouteLocation(query) {
+    const { data, error } = await supabaseClient.functions.invoke(
+        "route-planner",
+        {
+            body: {
+                action: "geocode",
+                query: query
+            }
+        }
+    );
+
+    if (error) throw error;
+    if (data.error) throw new Error(data.error);
+
+    return data.coordinates;
+}
+
+async function planJourneyRoute() {
+    const startText = document.getElementById("routeStart").value.trim();
+    const endText = document.getElementById("routeDestination").value.trim();
+    const mode = document.getElementById("travelMode").value;
+
+    const message = document.getElementById("routeMessage");
+    const button = document.getElementById("planRoute");
+    const information = document.getElementById("routeInformation");
+
+    if (!endText) {
+        message.textContent = "Please enter a destination.";
+        return;
+    }
+
+    button.disabled = true;
+    message.textContent = "Finding your route...";
+    information.hidden = true;
+
+    try {
+        let startCoordinates;
+
+        if (startText) {
+            startCoordinates = await searchRouteLocation(startText);
+        } else {
+            const position = await new Promise((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(
+                    resolve,
+                    reject,
+                    { enableHighAccuracy: true, timeout: 20000 }
+                );
+            });
+
+            startCoordinates = [
+                position.coords.longitude,
+                position.coords.latitude
+            ];
+        }
+
+        const endCoordinates = await searchRouteLocation(endText);
+
+        const { data, error } = await supabaseClient.functions.invoke(
+            "route-planner",
+            {
+                body: {
+                    action: "route",
+                    start: startCoordinates,
+                    end: endCoordinates,
+                    mode: mode
+                }
+            }
+        );
+
+        if (error) throw error;
+        if (data.error) throw new Error(data.error);
+// Remove previous route layers
+alternativeRouteLayers.forEach(layer => {
+    trackingMap.removeLayer(layer);
+});
+
+alternativeRouteLayers = [];
+
+if (plannedRouteLine) {
+    trackingMap.removeLayer(plannedRouteLine);
+    plannedRouteLine = null;
+}
+
+// Display all available alternatives
+if (!data.routes || data.routes.length === 0) {
+    throw new Error("No alternative routes found.");
+}
+
+displayAlternativeRoutes(data.routes);
+displayRouteInstructions(
+    data.routes[0].instructions
+);
+
+// Select the first route by default
+selectedRouteIndex = 0;
+
+        trackingMap.fitBounds(plannedRouteLine.getBounds(), {
+            padding: [30, 30]
+        });
+
+        const selectedRoute = data.routes[selectedRouteIndex];
+
+const distanceKm =
+    (selectedRoute.distance / 1000).toFixed(2);
+
+const durationMinutes =
+    Math.round(selectedRoute.duration / 60);
+
+        document.getElementById("plannedDistance").textContent =
+            "Distance: " + distanceKm + " km";
+
+        document.getElementById("plannedDuration").textContent =
+            "Estimated time: " + durationMinutes + " minutes";
+
+        information.hidden = false;
+        message.textContent = "Route found successfully!";
+
+    } catch (error) {
+        console.error("Route planning error:", error);
+        message.textContent = error.message || "Unable to find route.";
+    } finally {
+        button.disabled = false;
+    }
+}
+
+let alternativeRouteLayers = [];
+let selectedRouteIndex = 0;
+
+function displayAlternativeRoutes(routes) {
+
+    alternativeRouteLayers.forEach(layer => {
+        trackingMap.removeLayer(layer);
+    });
+
+    alternativeRouteLayers = [];
+
+    const container =
+        document.getElementById("routeAlternatives");
+
+    container.innerHTML = "";
+
+    routes.forEach((item, index) => {
+
+        const layer = L.geoJSON(item.route, {
+            style: {
+                color: index === 0 ? "#f59e0b" : "#64748b",
+                weight: index === 0 ? 7 : 5,
+                opacity: 0.9
+            }
+        }).addTo(trackingMap);
+
+        alternativeRouteLayers.push(layer);
+
+        const distance = (item.distance / 1000).toFixed(2);
+        const minutes = Math.round(item.duration / 60);
+
+        const button = document.createElement("button");
+
+        button.textContent =
+            `Route ${index + 1} - ${distance} km - ${minutes} min`;
+
+        button.addEventListener("click", () => {
+            displayRouteInstructions(item.instructions);
+
+            selectedRouteIndex = index;
+
+            alternativeRouteLayers.forEach((route, i) => {
+                route.setStyle({
+                    color: i === index ? "#f59e0b" : "#64748b",
+                    weight: i === index ? 7 : 5
+                });
+            });
+
+            document.getElementById("plannedDistance").textContent =
+                "Distance: " + distance + " km";
+
+            document.getElementById("plannedDuration").textContent =
+                "Estimated time: " + minutes + " minutes";
+            displayRouteInstructions(item.instructions);
+        });
+
+        container.appendChild(button);
+    });
+
+    if (routes.length > 0) {
+        trackingMap.fitBounds(
+            alternativeRouteLayers[0].getBounds(),
+            { padding: [30, 30] }
+        );
+    }
+}
+
+function displayRouteInstructions(instructions) {
+
+    const container =
+        document.getElementById("routeInstructions");
+
+    container.innerHTML = "";
+
+    if (!instructions || instructions.length === 0) {
+        container.innerHTML =
+            "<li>No navigation instructions available.</li>";
+        return;
+    }
+
+    instructions.forEach(step => {
+
+        const item = document.createElement("li");
+
+        const distance =
+            step.distance >= 1000
+            ? (step.distance / 1000).toFixed(2) + " km"
+            : Math.round(step.distance) + " m";
+
+        item.textContent =
+            step.instruction + " (" + distance + ")";
+
+        container.appendChild(item);
+    });
 }
