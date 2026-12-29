@@ -19,6 +19,7 @@ const supabaseClient = window.supabase.createClient(
 
 let trackingMap = null;
 let userMarker = null;
+let userDirection = 0;
 let routeLine = null;
 let gpsWatchId = null;
 
@@ -383,8 +384,7 @@ async function startGPSTracking() {
                     lastAcceptedPosition = currentPosition;
                     routeCoordinates.push(currentPosition);
 
-                    userMarker = L.marker(currentPosition)
-                        .addTo(trackingMap)
+                    userMarker = createDirectionMarker(currentPosition)
                         .bindPopup("Your current location");
 
                     trackingMap.setView(currentPosition, 18);
@@ -407,12 +407,20 @@ async function startGPSTracking() {
                     routeCoordinates.push(currentPosition);
 
                     userMarker.setLatLng(currentPosition);
+                    trackingMap.panTo(currentPosition, {
+                        animate: true,
+                        duration: 0.5
+                    });
                     routeLine.setLatLngs(routeCoordinates);
 
                     updateDistanceDisplay();
                     await saveTrackingPoint(position);
                 } else {
                     userMarker.setLatLng(currentPosition);
+                    trackingMap.panTo(currentPosition, {
+                        animate: true,
+                        duration: 0.5
+                    });
                 }
 
             } finally {
@@ -1026,6 +1034,13 @@ function handleCompass(event) {
     if (heading === null) return;
 
     heading = Math.round((heading + 360) % 360);
+    userDirection = heading;
+
+const mapArrow = document.getElementById("mapDirectionArrow");
+
+if (mapArrow) {
+    mapArrow.style.transform = `rotate(${heading}deg)`;
+}
 
     const directions = [
         "N", "NE", "E", "SE",
@@ -1099,4 +1114,29 @@ window.addEventListener(
         alert("Unable to activate the compass.");
 
     }
+}
+// Create a directional GPS marker
+function createDirectionMarker(position) {
+
+    const arrowIcon = L.divIcon({
+        className: "direction-marker",
+        html: `
+            <div id="mapDirectionArrow"
+                 style="
+                    font-size: 36px;
+                    color: #2563eb;
+                    text-shadow: 0 0 4px white;
+                    transform: rotate(${userDirection}deg);
+                    transform-origin: center;
+                 ">
+                ▲
+            </div>
+        `,
+        iconSize: [40, 40],
+        iconAnchor: [20, 20]
+    });
+
+    return L.marker(position, {
+        icon: arrowIcon
+    }).addTo(trackingMap);
 }
