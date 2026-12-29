@@ -167,3 +167,42 @@ button:disabled {
         flex: 1;
     }
 }
+/* ROUTE PLANNER */
+
+.route-planner {
+    background: #0f1a2e;
+    border: 1px solid #293953;
+    border-radius: 12px;
+    padding: 20px;
+    margin: 20px 0;
+}
+
+.route-planner h2 {
+    margin-bottom: 18px;
+}
+
+.route-planner label {
+    display: block;
+    margin: 12px 0 7px;
+    color: #aab5c8;
+}
+
+.route-planner input,
+.route-planner select {
+    width: 100%;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid #293953;
+    background: #172238;
+    color: white;
+    font-size: 15px;
+}
+
+.route-planner button {
+    margin-top: 18px;
+}
+
+#routeMessage {
+    margin-top: 12px;
+    color: #fbbf24;
+}
