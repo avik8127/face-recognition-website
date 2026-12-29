@@ -152,6 +152,17 @@ function showDashboard() {
                 <h3>GPS Accuracy</h3>
                 <p id="accuracyValue">Not available</p>
             </div>
+            <div class="tracking-card">
+    <h3>Compass Direction</h3>
+
+    <p id="compassValue">Waiting for compass...</p>
+
+    <div id="compassArrow" class="compass-arrow">↑</div>
+
+    <button type="button" id="enableCompass">
+        Enable Compass
+    </button>
+</div>
 
             <div class="tracking-card">
                 <h3>Current Location</h3>
@@ -196,6 +207,8 @@ function showDashboard() {
 
     document.getElementById("startTracking")
         .addEventListener("click", startGPSTracking);
+    document.getElementById("enableCompass")
+    .addEventListener("click", enablePhoneCompass);
 
     document.getElementById("stopTracking")
         .addEventListener("click", stopGPSTracking);
@@ -989,4 +1002,95 @@ async function exportTrackingHistory() {
     link.click();
 
     URL.revokeObjectURL(url);
+}
+// =====================================
+// PHONE COMPASS FUNCTIONALITY
+// =====================================
+
+let compassEnabled = false;
+
+function handleCompass(event) {
+
+    let heading = null;
+
+    // iPhone compass reading
+    if (event.webkitCompassHeading !== undefined) {
+        heading = event.webkitCompassHeading;
+    }
+
+    // Android compass reading
+    else if (event.alpha !== null) {
+        heading = (360 - event.alpha) % 360;
+    }
+
+    if (heading === null) return;
+
+    heading = Math.round(heading);
+
+    const directions = [
+        "N", "NE", "E", "SE",
+        "S", "SW", "W", "NW"
+    ];
+
+    const direction =
+        directions[Math.round(heading / 45) % 8];
+
+    const compassValue =
+        document.getElementById("compassValue");
+
+    const compassArrow =
+        document.getElementById("compassArrow");
+
+    if (compassValue) {
+        compassValue.textContent =
+            `${direction} (${heading}°)`;
+    }
+
+    if (compassArrow) {
+        compassArrow.style.transform =
+            `rotate(${heading}deg)`;
+    }
+}
+
+async function enablePhoneCompass() {
+
+    if (compassEnabled) return;
+
+    try {
+
+        if (
+            typeof DeviceOrientationEvent !== "undefined" &&
+            typeof DeviceOrientationEvent.requestPermission === "function"
+        ) {
+            const permission =
+                await DeviceOrientationEvent.requestPermission();
+
+            if (permission !== "granted") {
+                alert("Compass permission was denied.");
+                return;
+            }
+        }
+
+        if (!("DeviceOrientationEvent" in window)) {
+            alert("Your browser does not support compass sensors.");
+            return;
+        }
+
+        window.addEventListener(
+            "deviceorientation",
+            handleCompass,
+            true
+        );
+
+        compassEnabled = true;
+
+        document.getElementById("enableCompass").textContent =
+            "Compass Enabled";
+
+    } catch (error) {
+
+        console.error("Compass error:", error);
+        alert("Unable to activate the compass.");
+
+    }
 }
