@@ -322,7 +322,7 @@ document.getElementById("plannedDistance").textContent = "";
 
 document.getElementById("plannedDuration").textContent = "";
     });
-
+}
 
 // Calculate distance between two GPS coordinates
 function calculateDistance(lat1, lon1, lat2, lon2) {
