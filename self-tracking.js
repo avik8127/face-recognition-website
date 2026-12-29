@@ -315,24 +315,13 @@ document.getElementById("clearRoute")
 
         document.getElementById("routeMessage").textContent =
             "Planned routes cleared.";
-    });
 
-
-        if (plannedRouteLine) {
-            trackingMap.removeLayer(plannedRouteLine);
-            plannedRouteLine = null;
-        }
-
-        document.getElementById("routeInformation").hidden = true;
-        document.getElementById("routeMessage").textContent =
-            "Planned route cleared.";
     document.getElementById("routeInstructions").innerHTML = "";
 
 document.getElementById("plannedDistance").textContent = "";
 
 document.getElementById("plannedDuration").textContent = "";
     });
-}
 
 
 // Calculate distance between two GPS coordinates
