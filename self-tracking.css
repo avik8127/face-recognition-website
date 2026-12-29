@@ -206,3 +206,29 @@ button:disabled {
     margin-top: 12px;
     color: #fbbf24;
 }
+/* ROUTE NAVIGATION INSTRUCTIONS */
+
+#routeInstructions {
+    margin: 15px 0 0 25px;
+    color: #dbeafe;
+}
+
+#routeInstructions li {
+    padding: 10px;
+    margin-bottom: 8px;
+    background: #172238;
+    border-radius: 8px;
+    border: 1px solid #293953;
+    line-height: 1.5;
+}
+
+#routeAlternatives {
+    margin-top: 15px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+#routeAlternatives button {
+    margin: 0;
+}
