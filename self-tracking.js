@@ -1013,19 +1013,19 @@ function handleCompass(event) {
 
     let heading = null;
 
-    // iPhone compass reading
-    if (event.webkitCompassHeading !== undefined) {
+    // iPhone compass
+    if (typeof event.webkitCompassHeading === "number") {
         heading = event.webkitCompassHeading;
     }
 
-    // Android compass reading
-    else if (event.alpha !== null) {
+    // Android compass
+    else if (typeof event.alpha === "number") {
         heading = (360 - event.alpha) % 360;
     }
 
     if (heading === null) return;
 
-    heading = Math.round(heading);
+    heading = Math.round((heading + 360) % 360);
 
     const directions = [
         "N", "NE", "E", "SE",
@@ -1077,10 +1077,16 @@ async function enablePhoneCompass() {
         }
 
         window.addEventListener(
-            "deviceorientation",
-            handleCompass,
-            true
-        );
+    "deviceorientationabsolute",
+    handleCompass,
+    true
+);
+
+window.addEventListener(
+    "deviceorientation",
+    handleCompass,
+    true
+);
 
         compassEnabled = true;
 
