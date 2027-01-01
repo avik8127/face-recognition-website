@@ -142,7 +142,7 @@ function showDashboard() {
 
     <h2>Plan Your Journey</h2>
 
-   <label for="routeStart">Starting Point</label>
+<label for="routeStart">Starting Point</label>
 
 <div class="location-search">
     <input
@@ -152,19 +152,24 @@ function showDashboard() {
         autocomplete="off"
     >
 
+    <button type="button" id="useCurrentLocation">
+        📍 Use Current Location
+    </button>
+
     <div id="startSuggestions" class="suggestions-list"></div>
 </div>
 
 <label for="routeDestination">Destination</label>
 
 <div class="location-search">
-  <input type="text" id="routeStart" placeholder="Enter starting point" autocomplete="off">
+    <input
+        type="text"
+        id="routeDestination"
+        placeholder="Where do you want to go?"
+        autocomplete="off"
+    >
 
-  <button type="button" id="useCurrentLocation">
-    <span>📍</span> Use Current Location
-  </button>
-
-  <div id="startSuggestions" class="suggestions-list"></div>
+    <div id="destinationSuggestions" class="suggestions-list"></div>
 </div>
 
     <label for="travelMode">Travel Mode</label>
@@ -1323,7 +1328,11 @@ async function searchRouteLocation(query) {
     if (error) throw error;
     if (data.error) throw new Error(data.error);
 
-    return data.coordinates;
+    if (!data.suggestions || data.suggestions.length === 0) {
+        throw new Error("Location not found. Please select a suggested address.");
+    }
+
+    return data.suggestions[0].coordinates;
 }
 
 async function planJourneyRoute() {
@@ -1345,8 +1354,6 @@ async function planJourneyRoute() {
     information.hidden = true;
 
     try {
-        let startCoordinates;
-
         let startCoordinates;
 
 if (selectedStartCoordinates) {
