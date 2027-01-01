@@ -142,19 +142,31 @@ function showDashboard() {
 
     <h2>Plan Your Journey</h2>
 
-    <label for="routeStart">Starting Point</label>
+   <label for="routeStart">Starting Point</label>
+
+<div class="location-search">
     <input
         type="text"
         id="routeStart"
-        placeholder="Enter starting point or use current location"
+        placeholder="Enter starting point"
+        autocomplete="off"
     >
 
-    <label for="routeDestination">Destination</label>
+    <div id="startSuggestions" class="suggestions-list"></div>
+</div>
+
+<label for="routeDestination">Destination</label>
+
+<div class="location-search">
     <input
         type="text"
         id="routeDestination"
         placeholder="Where do you want to go?"
+        autocomplete="off"
     >
+
+    <div id="destinationSuggestions" class="suggestions-list"></div>
+</div>
 
     <label for="travelMode">Travel Mode</label>
     <select id="travelMode">
