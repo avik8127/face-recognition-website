@@ -158,14 +158,13 @@ function showDashboard() {
 <label for="routeDestination">Destination</label>
 
 <div class="location-search">
-    <input
-        type="text"
-        id="routeDestination"
-        placeholder="Where do you want to go?"
-        autocomplete="off"
-    >
+  <input type="text" id="routeStart" placeholder="Enter starting point" autocomplete="off">
 
-    <div id="destinationSuggestions" class="suggestions-list"></div>
+  <button type="button" id="useCurrentLocation">
+    <span>📍</span> Use Current Location
+  </button>
+
+  <div id="startSuggestions" class="suggestions-list"></div>
 </div>
 
     <label for="travelMode">Travel Mode</label>
@@ -250,12 +249,12 @@ function showDashboard() {
     );
 
     L.tileLayer(
-        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-        {
-            attribution: "&copy; OpenStreetMap contributors",
-            maxZoom: 19
-        }
-    ).addTo(trackingMap);
+    "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+    {
+        attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
+        maxZoom: 20
+    }
+).addTo(trackingMap);
 
     routeLine = L.polyline([], {
         color: "#2563eb",
@@ -305,7 +304,51 @@ function showDashboard() {
     .addEventListener("click", exportTrackingHistory);
     document.getElementById("planRoute")
     .addEventListener("click", planJourneyRoute);
-    
+    setupLocationAutocomplete(
+    "routeStart",
+    "startSuggestions",
+    "start"
+);
+
+setupLocationAutocomplete(
+    "routeDestination",
+    "destinationSuggestions",
+    "destination"
+);
+
+document.getElementById("useCurrentLocation")
+    .addEventListener("click", () => {
+        const button = document.getElementById("useCurrentLocation");
+        const input = document.getElementById("routeStart");
+
+        button.disabled = true;
+        button.textContent = "Getting location...";
+
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                selectedStartCoordinates = [
+                    position.coords.longitude,
+                    position.coords.latitude
+                ];
+
+                input.value = "Current Location";
+                button.disabled = false;
+                button.textContent = "📍 Use Current Location";
+            },
+            (error) => {
+                console.error("GPS error:", error);
+                alert("Could not get your location. Please allow location permission and try again.");
+
+                button.disabled = false;
+                button.textContent = "📍 Use Current Location";
+            },
+            {
+                enableHighAccuracy: true,
+                timeout: 20000,
+                maximumAge: 0
+            }
+        );
+    });
 document.getElementById("clearRoute")
     .addEventListener("click", () => {
 
@@ -333,6 +376,29 @@ document.getElementById("clearRoute")
 document.getElementById("plannedDistance").textContent = "";
 
 document.getElementById("plannedDuration").textContent = "";
+
+// Remove planned starting marker
+if (window.plannedStartMarker) {
+    trackingMap.removeLayer(window.plannedStartMarker);
+    window.plannedStartMarker = null;
+}
+
+// Remove planned destination marker
+if (window.plannedEndMarker) {
+    trackingMap.removeLayer(window.plannedEndMarker);
+    window.plannedEndMarker = null;
+}
+
+// Clear selected address coordinates
+selectedStartCoordinates = null;
+selectedDestinationCoordinates = null;
+
+// Clear address suggestions
+document.getElementById("startSuggestions").innerHTML = "";
+document.getElementById("destinationSuggestions").innerHTML = "";
+
+document.getElementById("startSuggestions").style.display = "none";
+document.getElementById("destinationSuggestions").style.display = "none";
     });
 }
 
@@ -1281,24 +1347,32 @@ async function planJourneyRoute() {
     try {
         let startCoordinates;
 
-        if (startText) {
-            startCoordinates = await searchRouteLocation(startText);
-        } else {
-            const position = await new Promise((resolve, reject) => {
-                navigator.geolocation.getCurrentPosition(
-                    resolve,
-                    reject,
-                    { enableHighAccuracy: true, timeout: 20000 }
-                );
-            });
+        let startCoordinates;
 
-            startCoordinates = [
-                position.coords.longitude,
-                position.coords.latitude
-            ];
-        }
+if (selectedStartCoordinates) {
+    startCoordinates = selectedStartCoordinates;
+} else if (startText) {
+    startCoordinates = await searchRouteLocation(startText);
+} else {
+    const position = await new Promise((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(
+            resolve,
+            reject,
+            {
+                enableHighAccuracy: true,
+                timeout: 20000
+            }
+        );
+    });
 
-        const endCoordinates = await searchRouteLocation(endText);
+    startCoordinates = [
+        position.coords.longitude,
+        position.coords.latitude
+    ];
+}
+
+const endCoordinates = selectedDestinationCoordinates ||
+    await searchRouteLocation(endText);
 
         const { data, error } = await supabaseClient.functions.invoke(
             "route-planner",
@@ -1335,6 +1409,51 @@ displayAlternativeRoutes(data.routes);
 displayRouteInstructions(
     data.routes[0].instructions
 );
+// Remove previous pickup and destination markers
+if (window.plannedStartMarker) {
+    trackingMap.removeLayer(window.plannedStartMarker);
+}
+
+if (window.plannedEndMarker) {
+    trackingMap.removeLayer(window.plannedEndMarker);
+}
+
+// Convert coordinates to Leaflet format: [latitude, longitude]
+const startPosition = [
+    startCoordinates[1],
+    startCoordinates[0]
+];
+
+const endPosition = [
+    endCoordinates[1],
+    endCoordinates[0]
+];
+
+// Green starting marker
+window.plannedStartMarker = L.marker(startPosition, {
+    icon: L.divIcon({
+        className: "planned-start-marker",
+        html: '<div style="background:#16a34a;width:18px;height:18px;border:3px solid white;border-radius:50%;box-shadow:0 2px 6px #000;"></div>',
+        iconSize: [24, 24],
+        iconAnchor: [12, 12]
+    })
+}).addTo(trackingMap).bindTooltip("Starting Point", {
+    permanent: true,
+    direction: "top"
+});
+
+// Red destination marker
+window.plannedEndMarker = L.marker(endPosition, {
+    icon: L.divIcon({
+        className: "planned-end-marker",
+        html: '<div style="background:#dc2626;width:18px;height:18px;border:3px solid white;border-radius:50%;box-shadow:0 2px 6px #000;"></div>',
+        iconSize: [24, 24],
+        iconAnchor: [12, 12]
+    })
+}).addTo(trackingMap).bindTooltip("Destination", {
+    permanent: true,
+    direction: "top"
+});
 
 // Select the first route by default
 selectedRouteIndex = 0;
@@ -1464,5 +1583,96 @@ function displayRouteInstructions(instructions) {
             step.instruction + " (" + distance + ")";
 
         container.appendChild(item);
+    });
+}
+// =====================================
+// ADDRESS AUTOCOMPLETE
+// =====================================
+
+let selectedStartCoordinates = null;
+let selectedDestinationCoordinates = null;
+
+let searchTimers = {};
+
+function setupLocationAutocomplete(inputId, suggestionsId, type) {
+
+    const input = document.getElementById(inputId);
+    const suggestions = document.getElementById(suggestionsId);
+
+    if (!input || !suggestions) return;
+
+    input.addEventListener("input", () => {
+
+        const query = input.value.trim();
+
+        if (type === "start") {
+            selectedStartCoordinates = null;
+        } else {
+            selectedDestinationCoordinates = null;
+        }
+
+        clearTimeout(searchTimers[type]);
+
+        suggestions.innerHTML = "";
+        suggestions.style.display = "none";
+
+        if (query.length < 3) return;
+
+        searchTimers[type] = setTimeout(async () => {
+
+            try {
+                const { data, error } =
+                    await supabaseClient.functions.invoke(
+                        "route-planner",
+                        {
+                            body: {
+                                action: "geocode",
+                                query: query
+                            }
+                        }
+                    );
+
+                if (error) throw error;
+
+                if (input.value.trim() !== query) return;
+
+                if (!data.suggestions || data.suggestions.length === 0) {
+                    suggestions.innerHTML =
+                        '<div class="suggestion-item">No locations found</div>';
+                    suggestions.style.display = "block";
+                    return;
+                }
+
+                data.suggestions.forEach(place => {
+
+                    const item = document.createElement("div");
+
+                    item.className = "suggestion-item";
+                    item.textContent = place.label;
+
+                    item.addEventListener("click", () => {
+
+                        input.value = place.label;
+
+                        if (type === "start") {
+                            selectedStartCoordinates = place.coordinates;
+                        } else {
+                            selectedDestinationCoordinates = place.coordinates;
+                        }
+
+                        suggestions.innerHTML = "";
+                        suggestions.style.display = "none";
+                    });
+
+                    suggestions.appendChild(item);
+                });
+
+                suggestions.style.display = "block";
+
+            } catch (error) {
+                console.error("Address search error:", error);
+            }
+
+        }, 400);
     });
 }
