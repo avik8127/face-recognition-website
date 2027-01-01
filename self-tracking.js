@@ -1327,9 +1327,12 @@ displayRouteInstructions(
 // Select the first route by default
 selectedRouteIndex = 0;
 
-        trackingMap.fitBounds(plannedRouteLine.getBounds(), {
-            padding: [30, 30]
-        });
+        if (alternativeRouteLayers.length > 0) {
+    trackingMap.fitBounds(
+        alternativeRouteLayers[0].getBounds(),
+        { padding: [30, 30] }
+    );
+}
 
         const selectedRoute = data.routes[selectedRouteIndex];
 
