@@ -1672,6 +1672,10 @@ async function setupGoogleAutocomplete() {
     window.startAutocomplete = startAutocomplete;
 
     startAutocomplete.placeholder = "Enter starting point";
+    startAutocomplete.addEventListener("input", () => {
+    selectedStartCoordinates = null;
+    window.selectedStartAddress = "";
+});
 
     document.getElementById("googleStartAutocomplete")
         .appendChild(startAutocomplete);
@@ -1708,6 +1712,10 @@ async function setupGoogleAutocomplete() {
     window.destinationAutocomplete = destinationAutocomplete;
 
     destinationAutocomplete.placeholder = "Where do you want to go?";
+    destinationAutocomplete.addEventListener("input", () => {
+    selectedDestinationCoordinates = null;
+    window.selectedDestinationAddress = "";
+});
 
     document.getElementById("googleDestinationAutocomplete")
         .appendChild(destinationAutocomplete);
