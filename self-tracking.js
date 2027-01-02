@@ -295,22 +295,11 @@ function showDashboard() {
     .addEventListener("click", exportTrackingHistory);
     document.getElementById("planRoute")
     .addEventListener("click", planJourneyRoute);
-    setupLocationAutocomplete(
-    "routeStart",
-    "startSuggestions",
-    "start"
-);
-
-setupLocationAutocomplete(
-    "routeDestination",
-    "destinationSuggestions",
-    "destination"
-);
+   setupGoogleAutocomplete();
 
 document.getElementById("useCurrentLocation")
     .addEventListener("click", () => {
         const button = document.getElementById("useCurrentLocation");
-        const input = document.getElementById("routeStart");
 
         button.disabled = true;
         button.textContent = "Getting location...";
@@ -322,7 +311,8 @@ document.getElementById("useCurrentLocation")
                     position.coords.latitude
                 ];
 
-                input.value = "Current Location";
+                window.startAutocomplete.value = "Current Location";
+                window.selectedStartAddress = "Current Location";
                 button.disabled = false;
                 button.textContent = "📍 Use Current Location";
             },
@@ -380,16 +370,15 @@ if (window.plannedEndMarker) {
     window.plannedEndMarker = null;
 }
 
-// Clear selected address coordinates
+// Clear Google autocomplete selections
+window.startAutocomplete.value = "";
+window.destinationAutocomplete.value = "";
+
+window.selectedStartAddress = "";
+window.selectedDestinationAddress = "";
+
 selectedStartCoordinates = null;
 selectedDestinationCoordinates = null;
-
-// Clear address suggestions
-document.getElementById("startSuggestions").innerHTML = "";
-document.getElementById("destinationSuggestions").innerHTML = "";
-
-document.getElementById("startSuggestions").style.display = "none";
-document.getElementById("destinationSuggestions").style.display = "none";
     });
 }
 
@@ -1322,8 +1311,8 @@ async function searchRouteLocation(query) {
 }
 
 async function planJourneyRoute() {
-    const startText = document.getElementById("routeStart").value.trim();
-    const endText = document.getElementById("routeDestination").value.trim();
+    const startText = window.selectedStartAddress || "";
+const endText = window.selectedDestinationAddress || "";
     const mode = document.getElementById("travelMode").value;
 
     const message = document.getElementById("routeMessage");
@@ -1667,5 +1656,85 @@ function setupLocationAutocomplete(inputId, suggestionsId, type) {
             }
 
         }, 400);
+    });
+}
+// =====================================
+// GOOGLE PLACES AUTOCOMPLETE
+// =====================================
+
+async function setupGoogleAutocomplete() {
+
+    const { PlaceAutocompleteElement } =
+        await google.maps.importLibrary("places");
+
+    // Starting point autocomplete
+    const startAutocomplete = new PlaceAutocompleteElement();
+    window.startAutocomplete = startAutocomplete;
+
+    startAutocomplete.placeholder = "Enter starting point";
+
+    document.getElementById("googleStartAutocomplete")
+        .appendChild(startAutocomplete);
+
+    startAutocomplete.addEventListener("gmp-select", async (event) => {
+
+        try {
+            const place = event.placePrediction.toPlace();
+
+            await place.fetchFields({
+                fields: ["displayName", "formattedAddress", "location"]
+            });
+
+            selectedStartCoordinates = [
+                place.location.lng(),
+                place.location.lat()
+            ];
+            window.selectedStartAddress =
+                 place.formattedAddress || place.displayName;
+
+            startAutocomplete.value = place.formattedAddress ||
+                place.displayName;
+
+            console.log("Starting point selected:", place.formattedAddress);
+
+        } catch (error) {
+            console.error("Starting location error:", error);
+        }
+    });
+
+
+    // Destination autocomplete
+    const destinationAutocomplete = new PlaceAutocompleteElement();
+    window.destinationAutocomplete = destinationAutocomplete;
+
+    destinationAutocomplete.placeholder = "Where do you want to go?";
+
+    document.getElementById("googleDestinationAutocomplete")
+        .appendChild(destinationAutocomplete);
+
+    destinationAutocomplete.addEventListener("gmp-select", async (event) => {
+
+        try {
+            const place = event.placePrediction.toPlace();
+
+            await place.fetchFields({
+                fields: ["displayName", "formattedAddress", "location"]
+            });
+
+            selectedDestinationCoordinates = [
+                place.location.lng(),
+                place.location.lat()
+            ];
+            window.selectedDestinationAddress =
+                 place.formattedAddress || place.displayName;
+
+            destinationAutocomplete.value = place.formattedAddress ||
+                place.displayName;
+
+            console.log("Destination selected:", place.formattedAddress);
+
+        } catch (error) {
+            console.error("Destination location error:", error);
+        }
     });
 }
