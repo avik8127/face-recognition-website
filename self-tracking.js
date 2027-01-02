@@ -1472,6 +1472,45 @@ const durationMinutes =
     }
 }
 
+function decodeGooglePolyline(encoded) {
+    const coordinates = [];
+    let index = 0;
+    let lat = 0;
+    let lng = 0;
+
+    while (index < encoded.length) {
+        let result = 0;
+        let shift = 0;
+        let byte;
+
+        do {
+            byte = encoded.charCodeAt(index++) - 63;
+            result |= (byte & 0x1f) << shift;
+            shift += 5;
+        } while (byte >= 0x20);
+
+        lat += (result & 1) ? ~(result >> 1) : (result >> 1);
+
+        result = 0;
+        shift = 0;
+
+        do {
+            byte = encoded.charCodeAt(index++) - 63;
+            result |= (byte & 0x1f) << shift;
+            shift += 5;
+        } while (byte >= 0x20);
+
+        lng += (result & 1) ? ~(result >> 1) : (result >> 1);
+
+        coordinates.push([
+            lat * 1e-5,
+            lng * 1e-5
+        ]);
+    }
+
+    return coordinates;
+}
+
 let alternativeRouteLayers = [];
 let selectedRouteIndex = 0;
 
@@ -1490,13 +1529,20 @@ function displayAlternativeRoutes(routes) {
 
     routes.forEach((item, index) => {
 
-        const layer = L.geoJSON(item.route, {
-            style: {
-                color: index === 0 ? "#f59e0b" : "#64748b",
-                weight: index === 0 ? 7 : 5,
-                opacity: 0.9
-            }
-        }).addTo(trackingMap);
+        const routeStyle = {
+    color: index === 0 ? "#f59e0b" : "#64748b",
+    weight: index === 0 ? 7 : 5,
+    opacity: 0.9
+};
+
+const layer = item.encodedPolyline
+    ? L.polyline(
+        decodeGooglePolyline(item.encodedPolyline),
+        routeStyle
+      ).addTo(trackingMap)
+    : L.geoJSON(item.route, {
+        style: routeStyle
+      }).addTo(trackingMap);
 
         alternativeRouteLayers.push(layer);
 
